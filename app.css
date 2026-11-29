@@ -355,6 +355,18 @@ body {
   padding: 40px 20px;
 }
 
+.home-footer {
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  padding: 24px 16px 8px;
+  opacity: 0.7;
+}
+
+.home-footer #app-version {
+  font-weight: 700;
+}
+
 /* ---------- Barra superior fixa (página do jogo e iframe) ---------- */
 
 .bar {

@@ -196,6 +196,13 @@ function route() {
 // Eventos
 document.getElementById("filter-name").addEventListener("input", applyFilters);
 
+// Versão do cache (vem de version.js, a mesma que o sw.js usa) —
+// aparece discretamente no rodapé da página inicial.
+(function showVersion() {
+  const el = document.getElementById("app-version");
+  if (el && typeof APP_VERSION === "string") el.textContent = APP_VERSION;
+})();
+
 document.addEventListener("DOMContentLoaded", init);
 
 // Service Worker: habilita o modo offline e o prompt de instalar (PWA).

@@ -4,8 +4,10 @@
 // Assim todos os jogos funcionam offline desde a instalação, sem precisar
 // abrir cada um uma vez.
 
-// Aumente o valor a cada vez que o site mudar (novos jogos, css, etc.)
-const CACHE_VERSION = "v93";
+// A versão do cache vive em version.js (única fonte de verdade — também
+// é mostrada no site para saber quando atualizou).
+importScripts("version.js");
+const CACHE_VERSION = APP_VERSION;
 const CACHE_NAME = `jogos-da-galera-${CACHE_VERSION}`;
 
 // Shell essencial: sem isso nada funciona
@@ -13,6 +15,7 @@ const SHELL = [
   "/",
   "index.html",
   "app.js",
+  "version.js",
   "app.css",
   "jogos.json",
   "manifest.json",
