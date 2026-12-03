@@ -77,6 +77,17 @@
     ]
   },
   {
+    "id": "quebra-brasil",
+    "dificuldade": 3,
+    "nome": "Quebra-Brasil",
+    "descricao": "O Arkanoid 100% brasileiro! 🇧🇷 Escolha sua variante e quebre tudo: Praia 🏖️ (clássico tropical com cocos 🥥), Corrida Maluca 🏎️ (fileiras de trânsito 🚗 que se movem e uma bola mais rápida), Carnaval 🎭 (blocos que dançam e confete por todo lado) e Futebol ⚽ (o muro do gol, com postes de iluminação). Cace os power-ups: raquete larga (W), laser (L), câmera lenta (S), multi-bola (M) e vidas extras (+). Fases em loop infinito, cada nível mais rápido!",
+    "categorias": [
+      "Arcade",
+      "Clássicos",
+      "Reflexo"
+    ]
+  },
+  {
     "id": "2048",
     "dificuldade": 3,
     "nome": "2048",

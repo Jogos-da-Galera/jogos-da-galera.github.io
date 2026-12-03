@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 480 300">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#312a7c"/>
+      <stop offset="0.55" stop-color="#c25498"/>
+      <stop offset="1" stop-color="#ff9a5a"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="300" fill="url(#sky)"/>
+  <circle cx="408" cy="62" r="26" fill="#ffd45c" opacity="0.35"/>
+  <circle cx="408" cy="62" r="18" fill="#ffd45c"/>
+  <!-- blocos -->
+  <g>
+    <rect x="18"  y="34" width="52" height="24" rx="5" fill="#b5e986"/>
+    <rect x="74"  y="34" width="52" height="24" rx="5" fill="#57c84e"/>
+    <rect x="130" y="34" width="52" height="24" rx="5" fill="#b5e986"/>
+    <rect x="186" y="34" width="52" height="24" rx="5" fill="#57c84e"/>
+    <rect x="242" y="34" width="52" height="24" rx="5" fill="#1f8f3a"/>
+    <rect x="298" y="34" width="52" height="24" rx="5" fill="#57c84e"/>
+    <rect x="354" y="34" width="52" height="24" rx="5" fill="#b5e986"/>
+    <rect x="410" y="34" width="52" height="24" rx="5" fill="#57c84e"/>
+    <rect x="46"  y="62" width="52" height="24" rx="5" fill="#ffd45c"/>
+    <rect x="102" y="62" width="52" height="24" rx="5" fill="#ff9a3c"/>
+    <rect x="158" y="62" width="52" height="24" rx="5" fill="#ffd45c"/>
+    <rect x="214" y="62" width="52" height="24" rx="5" fill="#ff9a3c"/>
+    <rect x="270" y="62" width="52" height="24" rx="5" fill="#ffd45c"/>
+    <rect x="326" y="62" width="52" height="24" rx="5" fill="#ff9a3c"/>
+    <rect x="382" y="62" width="52" height="24" rx="5" fill="#ffd45c"/>
+  </g>
+  <!-- bola de praia -->
+  <g transform="translate(240,168)">
+    <circle r="18" fill="#fff"/>
+    <path d="M0,0 L0,-18 A18,18 0 0 1 17.11,-5.56 Z" fill="#ff4b5c"/>
+    <path d="M0,0 L17.11,-5.56 A18,18 0 0 1 10.58,14.56 Z" fill="#3fae52"/>
+    <path d="M0,0 L10.58,14.56 A18,18 0 0 1 -10.58,14.56 Z" fill="#3b7bff"/>
+    <path d="M0,0 L-10.58,14.56 A18,18 0 0 1 -17.11,-5.56 Z" fill="#ffd400"/>
+    <path d="M0,0 L-17.11,-5.56 A18,18 0 0 1 0,-18 Z" fill="#ffffff"/>
+    <circle r="4" fill="#fff"/>
+  </g>
+  <!-- areia -->
+  <path d="M0 236 Q 240 214 480 236 L480 300 L0 300 Z" fill="#f2d27c"/>
+  <path d="M0 244 Q 240 224 480 244" stroke="#ffffff" stroke-width="3" fill="none" opacity="0.8"/>
+  <!-- prancha (raquete) -->
+  <rect x="185" y="240" width="110" height="16" rx="8" fill="#ff5d5d"/>
+  <rect x="191" y="246.5" width="98" height="3" rx="1.5" fill="#fff"/>
+  <!-- título -->
+  <text x="240" y="288" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" font-weight="bold" fill="#ffffff" stroke="#5b2a78" stroke-width="1.2">QUEBRA-BRASIL</text>
+</svg>
