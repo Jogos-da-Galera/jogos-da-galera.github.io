@@ -67,7 +67,8 @@
     { g: 16100, m: 42 }, { g: 17600, m: 44 }, { g: 19200, m: 44 }, { g: 20900, m: 46 }, { g: 22600, m: 46 },
     { g: 24500, m: 48 }, { g: 26500, m: 48 }, { g: 28600, m: 50 }, { g: 30800, m: 50 }, { g: 33100, m: 52 },
     { g: 35600, m: 52 }, { g: 38200, m: 54 }, { g: 41000, m: 54 }, { g: 43900, m: 56 }, { g: 47000, m: 56 },
-    { g: 50300, m: 58 }, { g: 53800, m: 58 }, { g: 57500, m: 60 }, { g: 61400, m: 60 }, { g: 65600, m: 62 }
+    { g: 50300, m: 58 }, { g: 53800, m: 58 }, { g: 57500, m: 60 }, { g: 61400, m: 60 }, { g: 65600, m: 62 },
+    { g: 70400, m: 64 }, { g: 75600, m: 66 }
   ];
   var NIVEIS = LEVELS.length;
   var WILD = "W";                 // peça coringa: casa com qualquer fruta
@@ -162,7 +163,8 @@
     }
   }
 
-  function showMsg(text, dur) { msg = { text: text, t: 0, dur: dur || 1.2 }; }
+  // tone: "good" (ganhou jogada 🎉) | "bad" (perdeu jogada 😢) | "info"
+  function showMsg(text, dur, tone) { msg = { text: text, t: 0, dur: dur || 1.2, tone: tone || "info" }; }
 
   // ---------------- Salvar / continuar partida ----------------
   var SAVE_KEY = "samba-fruta-save";
@@ -427,7 +429,7 @@
       ok = hasValidMoves() && findRuns().length === 0;
     }
     if (mode === "auto") {
-      showMsg("🔀 Tabuleiro renascendo!", 1.2);
+      showMsg("🔀 Tabuleiro novo!", 1.2);
     }
   }
 
@@ -634,16 +636,16 @@
     if (total + score >= bankMilestone) {
       bank++;
       bankMilestone += BANK_PER;
-      addFloat("+1 jogada extra no banco! 🏦", W / 2, BY + BH - 60);
-      showMsg("+1 jogada extra no banco! 🏦", 1.4);
+      addFloat("+1 jogada no banco! 🏦", W / 2, BY + BH - 60, "#6ee7b7");
+      showMsg("+1 jogada pro banco! 🏦", 1.4, "good");
       sfx.shuffle();
     }
   }
 
   function grantExtraMoves() {
     moves += EXTRA_MOVES;
-    addFloat("+" + EXTRA_MOVES + " jogadas extras! ✨", W / 2, BY + BH - 60);
-    showMsg("✨ Sem jogadas — +" + EXTRA_MOVES + " jogadas extras!", 1.6);
+    addFloat("+" + EXTRA_MOVES + " jogadas! ✨", W / 2, BY + BH - 60, "#6ee7b7");
+    showMsg("+" + EXTRA_MOVES + " jogadas grátis! ✨", 1.6, "good");
     sfx.shuffle();
   }
 
@@ -661,14 +663,14 @@
       } else {
         state = "win";
         saveLevelStart(level + 1);
-        addFloat("🎉 Nível " + level + " de " + NIVEIS + " completo! Bônus de jogadas: +" + bonus, W / 2, BY + BH / 2);
+        addFloat("🎉 Nível " + level + " completo! Bônus: +" + bonus, W / 2, BY + BH / 2, "#6ee7b7");
       }
     } else if (moves <= 0) {
       if (bank > 0) {
         bank--;
         moves += EXTRA_MOVES;
-        addFloat("🏦 Banco: +" + EXTRA_MOVES + " jogadas!", W / 2, BY + BH - 60);
-        showMsg("🏦 Fim das jogadas — o banco pagou +" + EXTRA_MOVES + " extras!", 1.8);
+        addFloat("🏦 Banco: –1 (dava +" + EXTRA_MOVES + ")", W / 2, BY + BH - 60, "#fca5a5");
+        showMsg("🏦 Banco pagou: –1 (+" + EXTRA_MOVES + " jogadas)", 1.8, "bad");
         sfx.shuffle();
         saveGame();
       } else {
@@ -702,7 +704,7 @@
       }
     });
   }
-  function addFloat(text, x, y) { floats.push({ text: text, x: x, y: y, t: 0, dur: 0.9 }); }
+  function addFloat(text, x, y, color) { floats.push({ text: text, x: x, y: y, t: 0, dur: 0.9, color: color || "#fff" }); }
 
   // ---------------- Input ----------------
   function point(e) {
@@ -1081,7 +1083,7 @@
       ctx.lineWidth = 3;
       ctx.strokeStyle = "rgba(10, 5, 25, 0.85)";
       ctx.strokeText(f.text, f.x, f.y);
-      ctx.fillStyle = "#fff";
+      ctx.fillStyle = f.color || "#fff";
       ctx.fillText(f.text, f.x, f.y);
     });
     ctx.globalAlpha = 1;
@@ -1228,18 +1230,19 @@
     drawHud();
     drawBoard();
 
-    // mensagem central (bônus / banco)
+    // mensagem central (bônus / banco) — verde = ganhou jogada, vermelho = perdeu
     if (msg) {
       var a = Math.min(1, msg.t / 0.15, (msg.dur - msg.t) / 0.3);
       ctx.globalAlpha = Math.max(0, a);
-      ctx.fillStyle = "rgba(10,5,25,0.75)";
-      rr(W / 2 - 170, BY + BH / 2 - 34, 340, 64, 16);
+      var tc = { good: ["#052e1f", "#6ee7b7"], bad: ["#450a0a", "#fca5a5"], info: ["rgba(10,5,25,0.85)", "#fff"] }[msg.tone || "info"];
+      ctx.fillStyle = tc[0];
+      rr(W / 2 - 160, BY + BH / 2 - 30, 320, 56, 14);
       ctx.fill();
-      ctx.font = "800 20px 'Segoe UI', sans-serif";
-      ctx.fillStyle = "#fff";
+      ctx.font = "800 18px 'Segoe UI', sans-serif";
+      ctx.fillStyle = tc[1];
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(msg.text, W / 2, BY + BH / 2);
+      ctx.fillText(msg.text, W / 2, BY + BH / 2 + 1);
       ctx.globalAlpha = 1;
     }
 
