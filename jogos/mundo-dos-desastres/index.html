@@ -188,6 +188,7 @@
   <button id="dStorm" title="Tempestade (C)">⛈️</button>
   <button id="dVolcano" title="Erupção vulcânica (V)">🌋</button>
   <button id="dAlien" title="Invasão alienígena (E)">👽</button>
+  <button id="dLand" title="Deslizamento de terra (B)">🏔️</button>
 </div>
 
 <div id="touch">
@@ -209,15 +210,20 @@
       <li>🌊 <b>Tsunami</b> (<kbd>X</kbd>) — uma onda gigante sobe pelo mar e inunda o terreno (depois a água recua…)</li>
       <li>⛈️ <b>Tempestade</b> (<kbd>C</kbd>) — escurece, chove, o vento empurra você e os relâmpagos derrubam árvores</li>
       <li>🌋 <b>Erupção vulcânica</b> (<kbd>V</kbd>) — nasce um vulcão do nada e cuspe lava que escorre ladeira abaixo, queima tudo e vira pedra ao esfriar</li>
-      <li>👽 <b>Invasão alienígena</b> (<kbd>E</kbd>) — discos voadores passam sugando blocos e vaporizando o que estiver abaixo do feixe</li>
+      <li>👽 <b>Invasão alienígena</b> (<kbd>E</kbd>) — discos voadores sugam blocos com o feixe <b>e atiram plasma</b> que vaporiza o que acertar</li>
+      <li>🏔️ <b>Deslizamento de terra</b> (<kbd>B</kbd>) — a encosta desaba: uma montanha de terra desce o morro soterrando o que encontrar pelo caminho</li>
       <li>🎲 <b>Caos</b> — ligue no menu e desastres aleatórios vêm sem avisar!</li>
+    </ul>
+    <h2>Construções</h2>
+    <ul>
+      <li>🛡️ <b>Aço-Bunker</b> — bloco <b>transparente</b> (você enxerga pra fora!) e <b>inquebrável</b>: terremoto, tsunami, raio, lava, deslizamento, tiros de plasma e discos voadores <b>não</b> fazem cócegas nele. Dá pra coletar de volta (segure o clique) e refazer o bunker quantas vezes quiser. (tecla <kbd>0</kbd> na hotbar — você já começa com 30 blocos)</li>
     </ul>
     <h2>Controles</h2>
     <ul>
       <li><kbd>W A S D</kbd> mover &nbsp;·&nbsp; <kbd>Espaço</kbd> pular &nbsp;·&nbsp; <kbd>mouse</kbd> olhar</li>
       <li><kbd>Clique esq.</kbd> quebra bloco (o bloco vai pro seu inventário)</li>
       <li><kbd>Clique dir.</kbd> coloca o bloco selecionado (dá pra construir em cima d'água!)</li>
-      <li><kbd>1</kbd>–<kbd>9</kbd> ou <kbd>scroll</kbd> escolhe o bloco na hotbar</li>
+      <li><kbd>1</kbd>–<kbd>0</kbd> ou <kbd>scroll</kbd> escolhe o bloco na hotbar</li>
       <li><b>✈️ Criativo:</b> <kbd>espaço</kbd> duas vezes = voar/parar de voar · segure <kbd>espaço</kbd> sobe · segure <kbd>Shift</kbd> desce</li>
       <li><b>📱 Celular:</b> metade <b>esquerda</b> = andar · metade <b>direita</b> = olhar · <b>toque rápido</b> = colocar bloco · segure <b>⛏️</b> = quebrar · botões 🌍🌊⛈️ no canto = desastres</li>
     </ul>
@@ -247,7 +253,8 @@ const SEA = 7;                           // nível do mar
 
 // tipos de bloco
 const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, LOG = 4, LEAF = 5,
-      PLANK = 6, BRICK = 7, SAND = 8, COBBLE = 9, WATER = 11, LAVA = 12;
+      PLANK = 6, BRICK = 7, SAND = 8, COBBLE = 9, WATER = 11, LAVA = 12,
+      STEEL = 13;
 
 const BLOCKS = {
   [GRASS]:  { nome: "Grama",    top: 0, side: 1,  bottom: 2,  hp: 1 },
@@ -261,12 +268,14 @@ const BLOCKS = {
   [COBBLE]: { nome: "Cobblestone", top: 10, side: 10, bottom: 10, hp: 3 },
   [WATER]:  { nome: "Água",     top: 11, side: 11, bottom: 11, hp: 1 },
   [LAVA]:   { nome: "Lava",     top: 12, side: 12, bottom: 12, hp: 1 },
+  [STEEL]:  { nome: "Aço-Bunker", top: 13, side: 13, bottom: 13, hp: 6 },
 };
-const HOTBAR = [GRASS, DIRT, STONE, LOG, LEAF, PLANK, BRICK, SAND, COBBLE];
+const HOTBAR = [GRASS, DIRT, STONE, LOG, LEAF, PLANK, BRICK, SAND, COBBLE, STEEL];
 const DEBRIS_COL = {
   [GRASS]: "#53a33c", [DIRT]: "#7a573a", [STONE]: "#8a8a8a", [LOG]: "#6b4a2a",
   [LEAF]: "#3e7d2a", [PLANK]: "#b98a54", [BRICK]: "#c05a40", [SAND]: "#dfd59c",
   [COBBLE]: "#909090", [WATER]: "#3b6fd1", [LAVA]: "#e8642c",
+  [STEEL]: "#aeb6c2",
 };
 
 // ---------- estado ----------
@@ -303,6 +312,8 @@ function setB(x, y, z, v) {
   world[idx(x, y, z)] = v;
 }
 function isSolid(b) { return b !== AIR && b !== WATER; }
+// bloco que nenhum desastre consegue quebrar (bunker!)
+function isUnbreakable(b) { return b === STEEL; }
 
 // ---------- PRNG / noise ----------
 function mulberry32(a) {
@@ -408,6 +419,7 @@ function genWorld() {
   inv = {};
   HOTBAR.forEach(t => inv[t] = 0);
   inv[PLANK] = 20; inv[DIRT] = 20; inv[SAND] = 10;
+  inv[STEEL] = 30;
   markSave();
   rebuildAll();
 }
@@ -525,6 +537,23 @@ function buildAtlas() {
       if (rng() < 0.5) P((x + 1) % 16, y, "rgb(255,150,40)");
     }
   });
+  // 13: aço-bunker (vidro blindado: placa clara com rebites, renderizada translúcida)
+  tiles.push(() => {
+    noiseFill(0xc2cdd9, 8);
+    // escova metálica: linhas horizontais claras/escuras
+    for (let y = 0; y < TILE; y++)
+      for (let x = 0; x < TILE; x++)
+        if (y % 3 === 0) P(x, y, "rgb(200,212,224)");
+    // bordas mais escuras (efeito de placa)
+    for (let i = 0; i < TILE; i++) { P(i, 0, "rgb(140,152,166)"); P(i, 15, "rgb(140,152,166)"); P(0, i, "rgb(148,160,174)"); P(15, i, "rgb(148,160,174)"); }
+    // rebites nos cantos e no centro
+    for (const [rx, ry] of [[3, 3], [12, 3], [3, 12], [12, 12], [7, 7], [8, 8]]) {
+      P(rx, ry, "rgb(238,244,250)");
+      P(rx + (rx > 8 ? 0 : 1), ry + (ry > 8 ? 0 : 1), "rgb(108,120,134)");
+    }
+    // parafusos diagonais
+    for (let i = 1; i < 5; i++) { P(i, 14 - i, "rgb(168,180,194)"); P(14 - i, i, "rgb(168,180,194)"); }
+  });
 
   tiles.forEach((fn, i) => {
     const ox = (i % ATLAS_W) * TILE, oy = ((i / ATLAS_W) | 0) * TILE;
@@ -548,7 +577,7 @@ function uvForTile(t, u, v) {
 const canvas = document.getElementById("game");
 const gl = canvas.getContext("webgl", { antialias: true });
 let prog, loc = {}, mvpBuf;
-let chunkMeshes = [], chunkWaters = [];
+let chunkMeshes = [], chunkWaters = [], chunkSteels = [];
 let hlBuf, zeroBuf, hlCount = 0;
 
 function compile(type, src) {
@@ -625,6 +654,9 @@ function initGL() {
   chunkWaters = Array.from({ length: CHX * CHZ }, () => ({
     vbo: gl.createBuffer(), ibo: gl.createBuffer(), n: 0,
   }));
+  chunkSteels = Array.from({ length: CHX * CHZ }, () => ({
+    vbo: gl.createBuffer(), ibo: gl.createBuffer(), n: 0,
+  }));
 }
 
 function uploadAtlas() {
@@ -653,9 +685,11 @@ const FACES = [
 function rebuildChunk(cx, cz) {
   const m = chunkMeshes[cx * CHZ + cz];
   const w = chunkWaters[cx * CHZ + cz];
+  const s = chunkSteels[cx * CHZ + cz];
   const pos = [], uvs = [], shade = [], ind = [];
   const wpos = [], wuvs = [], wshade = [], wind = [];
-  let vi = 0, wvi = 0;
+  const spos = [], suvs = [], sshade = [], sind = [];
+  let vi = 0, wvi = 0, svi = 0;
   const x0 = cx * CHUNK, z0 = cz * CHUNK;
 
   for (let y = 0; y < WY; y++)
@@ -664,14 +698,19 @@ function rebuildChunk(cx, cz) {
         const b = world[idx(x, y, z)];
         if (b === AIR) continue;
         const bt = BLOCKS[b];
-        const isW = b === WATER;
+        const isW = b === WATER, isS = b === STEEL;
         for (const f of FACES) {
           const nb = getB(x + f.n[0], y + f.n[1], z + f.n[2]);
-          // sólido: desenha a face se o vizinho não é sólido (ar OU água)
+          // sólido: desenha a face se o vizinho não é opaco (ar, água OU vidro-bunker)
           // água: desenha só se o vizinho é ar (não pinta dentro de sólido/água)
-          if (isW ? nb !== AIR : nb !== AIR && nb !== WATER) continue;
+          // aço-bunker (transparente): só se o vizinho é ar ou água
+          if (isW ? nb !== AIR
+               : isS ? (nb !== AIR && nb !== WATER)
+               : nb !== AIR && nb !== WATER && nb !== STEEL) continue;
           const tile = f.n[1] > 0 ? bt.top : (f.n[1] < 0 ? bt.bottom : bt.side);
-          const P = isW ? wpos : pos, U = isW ? wuvs : uvs, S = isW ? wshade : shade;
+          const P = isW ? wpos : isS ? spos : pos;
+          const U = isW ? wuvs : isS ? suvs : uvs;
+          const S = isW ? wshade : isS ? sshade : shade;
           for (const c of f.c) {
             P.push(x + c[0], y + c[1], z + c[2]);
             const u = c[0], v = isW && f.n[1] > 0 ? 0.92 : c[1];
@@ -681,6 +720,9 @@ function rebuildChunk(cx, cz) {
           if (isW) {
             wind.push(wvi, wvi + 1, wvi + 2, wvi, wvi + 2, wvi + 3);
             wvi += 4;
+          } else if (isS) {
+            sind.push(svi, svi + 1, svi + 2, svi, svi + 2, svi + 3);
+            svi += 4;
           } else {
             ind.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
             vi += 4;
@@ -699,6 +741,12 @@ function rebuildChunk(cx, cz) {
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, w.ibo);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(wind), gl.STATIC_DRAW);
   w.n = wind.length;
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, s.vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, interleave(spos, suvs, sshade), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.ibo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(sind), gl.STATIC_DRAW);
+  s.n = sind.length;
 }
 
 // intercala pos(3) + uv(2) + shade(1) => 6 floats/vert
@@ -997,9 +1045,22 @@ function render() {
     gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0);
   }
 
-  // passe da água (translúcido)
+  // passes translúcidos: vidro-bunker primeiro, água por cima
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform1f(loc.uAlpha, 0.38);
+  for (const m of chunkSteels) {
+    if (!m.n) continue;
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo);
+    gl.enableVertexAttribArray(loc.aPos);
+    gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(loc.aUV);
+    gl.vertexAttribPointer(loc.aUV, 2, gl.FLOAT, false, 24, 12);
+    gl.enableVertexAttribArray(loc.aShade);
+    gl.vertexAttribPointer(loc.aShade, 1, gl.FLOAT, false, 24, 20);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibo);
+    gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0);
+  }
   gl.uniform1f(loc.uAlpha, 0.72);
   for (const m of chunkWaters) {
     if (!m.n) continue;
@@ -1162,6 +1223,23 @@ function renderFX(dt) {
       fctx.fillText("🛸", p[0], p[1] + size * 0.35);
       fctx.textAlign = "start";
     }
+    // tiros de plasma (rastro verde brilhante)
+    for (const b of alien.bolts) {
+      const p0 = projectPoint(b.px, b.py, b.pz);
+      const p1 = projectPoint(b.x, b.y, b.z);
+      if (!p0 || !p1) continue;
+      const lw = Math.max(2, Math.min(7, 400 / p1[2]));
+      fctx.strokeStyle = "rgba(125,255,106,.85)";
+      fctx.lineWidth = lw;
+      fctx.beginPath();
+      fctx.moveTo(p0[0], p0[1]);
+      fctx.lineTo(p1[0], p1[1]);
+      fctx.stroke();
+      fctx.fillStyle = "#e2ffd9";
+      fctx.beginPath();
+      fctx.arc(p1[0], p1[1], lw, 0, 7);
+      fctx.fill();
+    }
   }
 
   // clarão do relâmpago
@@ -1172,7 +1250,7 @@ function renderFX(dt) {
 }
 
 // ---------- desastres ----------
-let quake = null, storm = null, tsunami = null, volcano = null, alien = null;
+let quake = null, storm = null, tsunami = null, volcano = null, alien = null, landslide = null;
 let chaos = false, chaosNext = 20;
 
 const toastEl = document.getElementById("toast");
@@ -1255,9 +1333,97 @@ function triggerAlien() {
       y: WY + 3,
       vx: (Math.random() - 0.5) * 3, vz: (Math.random() - 0.5) * 3,
       next: 0.5 + Math.random() * 1.5,
+      shoot: 1.5 + Math.random() * 2,
     });
   }
-  alien = { t: 0, dur: 18, ufos };
+  alien = { t: 0, dur: 18, ufos, bolts: [] };
+}
+
+// ---- deslizamento de terra ----
+function triggerLandslide() {
+  if (landslide) return;
+  // procura a ladeira mais íngreme perto do jogador
+  let sx = -1, sz = -1, best = 1, bx = 0, bz = 0;
+  for (let tries = 0; tries < 60; tries++) {
+    const a = Math.random() * Math.PI * 2, r = 6 + Math.random() * 16;
+    const x = Math.round(px + Math.cos(a) * r), z = Math.round(pz + Math.sin(a) * r);
+    if (x < 4 || x >= WX - 4 || z < 4 || z >= WZ - 4) continue;
+    const h = topSolid(x, z);
+    if (h < SEA + 2) continue;   // só ladeira de verdade (longe do nível do mar)
+    // direção da descida mais íngreme
+    let low = h, lx = 0, lz = 0;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      if (!dx && !dz) continue;
+      const nh = topSolid(x + dx, z + dz);
+      if (nh < low) { low = nh; lx = dx; lz = dz; }
+    }
+    const drop = h - low;
+    if (drop > best) { best = drop; bx = lx; bz = lz; sx = x; sz = z; }
+  }
+  if (sx < 0 || best < 2) { showToast("🏔️ Não tem ladeira por aqui!"); return; }
+  showToast("🏔️ DESLIZAMENTO DE TERRA!");
+  landslide = { t: 0, dur: 7, tick: 0, dx: bx, dz: bz, fx: sx, fz: sz };
+}
+function landslideUpdate(dt) {
+  const L = landslide;
+  L.t += dt;
+  L.tick -= dt;
+  if (L.tick > 0) return;
+  L.tick = 0.09;
+  // a massa avança ladeira abaixo, um passo por tick
+  L.fx += L.dx;
+  L.fz += L.dz;
+  const x = Math.round(L.fx), z = Math.round(L.fz);
+  if (L.t >= L.dur || x < 2 || x >= WX - 2 || z < 2 || z >= WZ - 2) {
+    landslide = null;
+    showToast("🏔️ A terra assentou.");
+    markSave();
+    return;
+  }
+  const gy = topSolid(x, z);
+  // carrega terra do topo da coluna da frente e joga na ladeira
+  if (gy > 1) {
+    const b = getB(x, gy, z);
+    if ((b === DIRT || b === SAND || b === GRASS || b === STONE || b === COBBLE) && Math.random() < 0.9) {
+      const nx = x + Math.round(L.dx), nz = z + Math.round(L.dz);
+      const ny = topSolid(nx, nz);
+      if (nx > 0 && nx < WX && nz > 0 && nz < WZ && ny >= 0 && ny + 1 < WY) {
+        const ty = ny + 1;
+        const tb = getB(nx, ty, nz);
+        if (tb === AIR || tb === WATER) {
+          setB(x, gy, z, AIR);
+          setB(nx, ty, nz, b);   // a terra se empilha no pé da ladeira
+        }
+      }
+    }
+  }
+  // soterra/destrói o que estiver no caminho (o aço-bunker resiste)
+  for (const [ox, oz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const cx = x + ox, cz = z + oz;
+    if (cx < 1 || cx >= WX - 1 || cz < 1 || cz >= WZ - 1) continue;
+    const cy = topSolid(cx, cz);
+    if (cy < 1) continue;
+    const b = getB(cx, cy, cz);
+    if (isUnbreakable(b)) continue;
+    let chance = 0;
+    if (b === LEAF || b === LOG) chance = 0.9;
+    else if (b === PLANK) chance = 0.5;
+    else if (b === BRICK) chance = 0.25;
+    else if (b === COBBLE) chance = 0.12;
+    if (chance > 0 && Math.random() < chance) {
+      setB(cx, cy, cz, AIR);
+      spawnDebris(cx + 0.5, cy + 0.5, cz + 0.5, DEBRIS_COL[b], 5);
+      dirty(cx, cz);
+      markSave();
+    }
+  }
+  // empurra / arremessa o jogador se ele estiver na frente da massa
+  if (Math.abs(px - x) < 2.5 && Math.abs(pz - z) < 2.5 && py < gy + 3) {
+    extVX += L.dx * 4.5;
+    extVZ += L.dz * 4.5;
+    if (onGround) vy = Math.max(vy, 3.5);
+  }
+  if (Math.random() < 0.7) spawnDust(x + 0.5, gy + 1, z + 0.5, 5);
 }
 
 // ---- terremoto ----
@@ -1282,7 +1448,11 @@ function quakeCrack(x0, z0) {
       const gy = topSolid(xi, zi);
       if (gy > 0) {
         const depth = 1 + (Math.random() * 3 | 0);
-        for (let d = 0; d < depth; d++) setB(xi, gy - d, zi, AIR);
+        for (let d = 0; d < depth; d++) {
+          const y = gy - d;
+          if (isUnbreakable(getB(xi, y, zi))) continue;   // o bunker resiste
+          setB(xi, y, zi, AIR);
+        }
         if (Math.random() < 0.5) spawnDust(xi + 0.5, gy + 0.6, zi + 0.5, 3);
       }
     }
@@ -1309,7 +1479,7 @@ function quakeSink(x, z) {
         const xi = x + dx, zi = z + dz;
         if (xi < 1 || xi >= WX - 1 || zi < 1 || zi >= WZ - 1) continue;
         const y = gy - dy;
-        if (Math.random() < 0.7) setB(xi, y, zi, AIR);
+        if (Math.random() < 0.7 && !isUnbreakable(getB(xi, y, zi))) setB(xi, y, zi, AIR);
       }
   spawnDust(x + 0.5, gy + 0.6, z + 0.5, 6);
 }
@@ -1544,7 +1714,8 @@ function buildVolcano(v) {
   for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
     const x = v.cx + dx, z = v.cz + dz;
     if (x < 1 || x >= WX - 1 || z < 1 || z >= WZ - 1) continue;
-    for (let dy = 0; dy < 2; dy++) setB(x, gy - dy, z, AIR);
+    for (let dy = 0; dy < 2; dy++)
+      if (!isUnbreakable(getB(x, gy - dy, z))) setB(x, gy - dy, z, AIR);
     cols.push(x, 0, z);
   }
   // lava inicial no fundo da cratera
@@ -1673,8 +1844,60 @@ function alienUpdate(dt) {
       u.next = 1.1 + Math.random() * 1.7;
       alienBeam(u);
     }
+    // tiros de plasma: miram blocos perto do jogador
+    u.shoot -= dt;
+    if (u.shoot <= 0) {
+      u.shoot = 1.6 + Math.random() * 2.4;
+      alienShoot(u);
+    }
+  }
+  // projéteis em voo
+  for (let i = alien.bolts.length - 1; i >= 0; i--) {
+    const b = alien.bolts[i];
+    const dx = b.tx - b.x, dy = b.ty - b.y, dz = b.tz - b.z;
+    const d = Math.hypot(dx, dy, dz);
+    const step = b.spd * dt;
+    if (d <= step + 0.05) {
+      alienBoltImpact(b);
+      alien.bolts.splice(i, 1);
+      continue;
+    }
+    b.px = b.x; b.py = b.y; b.pz = b.z;
+    b.x += dx / d * step; b.y += dy / d * step; b.z += dz / d * step;
   }
   if (alien.t >= alien.dur) alien = null;
+}
+// o disco dispara um projétil de plasma na direção de um bloco
+function alienShoot(u) {
+  let tx = Math.round(px), tz = Math.round(pz);
+  if (Math.random() > 0.35) {   // 65%: miragem aleatória perto do jogador
+    tx += ((Math.random() * 21) | 0) - 10;
+    tz += ((Math.random() * 21) | 0) - 10;
+  }
+  tx = Math.max(1, Math.min(WX - 2, tx));
+  tz = Math.max(1, Math.min(WZ - 2, tz));
+  const ty = topSolid(tx, tz);
+  if (ty < 0) return;
+  alien.bolts.push({
+    x: u.x, y: u.y - 0.6, z: u.z,
+    px: u.x, py: u.y - 0.6, pz: u.z,
+    tx: tx + 0.5, ty: ty + 0.5, tz: tz + 0.5,
+    spd: 16,
+  });
+}
+// o plasma explode e vaporiza o bloco atingido (o aço-bunker rebate)
+function alienBoltImpact(b) {
+  const gx = Math.round(b.tx), gy = Math.round(b.ty), gz = Math.round(b.tz);
+  const bl = getB(gx, gy, gz);
+  if (bl === AIR || bl === WATER) return;
+  if (isUnbreakable(bl)) {
+    spawnDebris(b.tx, b.ty, b.tz, "#cfe8ff", 5);   // rebate no aço!
+    return;
+  }
+  setB(gx, gy, gz, AIR);
+  spawnDebris(gx + 0.5, gy + 0.5, gz + 0.5, DEBRIS_COL[bl] || "#7dff6a", 6);
+  dirty(gx, gz);
+  markSave();
 }
 // o feixe vaporiza blocos do topo e os suga pra nave
 function alienBeam(u) {
@@ -1684,6 +1907,7 @@ function alienBeam(u) {
   for (let i = 0; i < n; i++) {
     const y = topSolid(gx, gz);
     if (y < 0) break;
+    if (isUnbreakable(getB(gx, y, gz))) break;   // feixe não sugar o bunker
     setB(gx, y, gz, AIR);
     dirty(gx, gz);
     const pb = projectPoint(gx + 0.5, y + 0.5, gz + 0.5);
@@ -1710,11 +1934,12 @@ function chaosUpdate(dt) {
   if (chaosNext <= 0) {
     chaosNext = 25 + Math.random() * 35;
     const r = Math.random();
-    if (r < 0.28) triggerQuake();
-    else if (r < 0.5) triggerTsunami();
-    else if (r < 0.68) triggerStorm();
-    else if (r < 0.86) triggerVolcano();
-    else triggerAlien();
+    if (r < 0.22) triggerQuake();
+    else if (r < 0.40) triggerTsunami();
+    else if (r < 0.55) triggerStorm();
+    else if (r < 0.70) triggerVolcano();
+    else if (r < 0.86) triggerAlien();
+    else triggerLandslide();
   }
 }
 
@@ -1734,7 +1959,7 @@ function buildHotbarIcons() {
     const col = tile % ATLAS_W, row = (tile / ATLAS_W) | 0;
     g.drawImage(atlasCanvas, col * TILE, row * TILE, TILE, TILE, 0, 0, 32, 32);
     const k = document.createElement("span");
-    k.className = "key"; k.textContent = i + 1;
+    k.className = "key"; k.textContent = (i + 1) % 10;
     const n = document.createElement("span");
     n.className = "cnt"; n.textContent = creative ? "∞" : (inv[t] || 0);
     s.appendChild(cv); s.appendChild(k); s.appendChild(n);
@@ -1808,6 +2033,8 @@ function loadSave() {
     if (world.length !== WX * WY * WZ) return false;
     inv = d.inv || {};
     HOTBAR.forEach(t => { if (inv[t] == null) inv[t] = 0; });
+    // saves antigos ganham o aço-bunker de uma vez (presente de aniversário)
+    if (d.inv && d.inv[STEEL] == null) inv[STEEL] = 30;
     creative = !!d.creative;
     chaos = !!d.chaos;
     if (d.pos) { [px, py, pz, yaw, pitch] = d.pos; }
@@ -1830,6 +2057,7 @@ document.getElementById("dTsu").addEventListener("click", () => { triggerTsunami
 document.getElementById("dStorm").addEventListener("click", () => { triggerStorm(); });
 document.getElementById("dVolcano").addEventListener("click", () => { triggerVolcano(); });
 document.getElementById("dAlien").addEventListener("click", () => { triggerAlien(); });
+document.getElementById("dLand").addEventListener("click", () => { triggerLandslide(); });
 
 // teleporte de emergência: sai de qualquer lugar (ex.: preso numa construção)
 function respawn() {
@@ -1904,9 +2132,11 @@ window.addEventListener("keydown", e => {
     if (e.code === "KeyC") triggerStorm();
     if (e.code === "KeyV") triggerVolcano();
     if (e.code === "KeyE") triggerAlien();
+    if (e.code === "KeyB") triggerLandslide();
   }
-  if (/^Digit[1-9]$/.test(e.code)) {
-    sel = +e.code.slice(5) - 1;
+  if (/^Digit[0-9]$/.test(e.code)) {
+    const n = +e.code.slice(5);
+    sel = (n === 0 ? 10 : n) - 1;
     renderHotbar();
   }
 });
@@ -1938,7 +2168,7 @@ canvas.addEventListener("mousemove", e => {
 });
 canvas.addEventListener("wheel", e => {
   if (!playing) return;
-  sel = (sel + (e.deltaY > 0 ? 1 : -1) + 9) % 9;
+  sel = (sel + (e.deltaY > 0 ? 1 : -1) + HOTBAR.length) % HOTBAR.length;
   renderHotbar();
 }, { passive: true });
 
@@ -2078,6 +2308,7 @@ function frame(t) {
     if (storm) stormUpdate(dt);
     if (volcano) volcanoUpdate(dt);
     if (alien) alienUpdate(dt);
+    if (landslide) landslideUpdate(dt);
     chaosUpdate(dt);
     // ações contínuas (segurando botão)
     const now = performance.now();
