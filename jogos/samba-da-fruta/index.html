@@ -68,7 +68,8 @@
     { g: 24500, m: 48 }, { g: 26500, m: 48 }, { g: 28600, m: 50 }, { g: 30800, m: 50 }, { g: 33100, m: 52 },
     { g: 35600, m: 52 }, { g: 38200, m: 54 }, { g: 41000, m: 54 }, { g: 43900, m: 56 }, { g: 47000, m: 56 },
     { g: 50300, m: 58 }, { g: 53800, m: 58 }, { g: 57500, m: 60 }, { g: 61400, m: 60 }, { g: 65600, m: 62 },
-    { g: 70400, m: 64 }, { g: 75600, m: 66 }
+    { g: 70400, m: 64 }, { g: 75600, m: 66 }, { g: 81000, m: 68 }, { g: 86600, m: 68 }, { g: 92400, m: 70 },
+    { g: 98400, m: 70 }, { g: 104600, m: 72 }, { g: 111000, m: 72 }, { g: 117600, m: 74 }, { g: 124400, m: 74 }
   ];
   var NIVEIS = LEVELS.length;
   var WILD = "W";                 // peça coringa: casa com qualquer fruta
@@ -100,6 +101,7 @@
   var hiKey = "", hi = 0, recorde = false;
   var last = performance.now();
   var confirmHome = false;              // diálogo "sair para o menu?"
+  var winBonus = 0, winBonusMoves = 0;  // bônus do último nível vencido (jogadas × 100)
   var savedData = null;                 // partida salva (menu → Continuar)
 
   // ---------------- Áudio ----------------
@@ -653,17 +655,23 @@
     phase = "idle";
     if (!hasValidMoves()) { grantExtraMoves(); }
     if (score >= goal) {
-      var bonus = moves * 20;
-      total += score + bonus;
+      // bônus: cada jogada restante vale 100 pontos!
+      winBonusMoves = moves;
+      winBonus = moves * 100;
+      total += score + winBonus;
       saveHi();
       sfx.win();
+      if (winBonus > 0) {
+        addFloat("💰 Bônus: " + moves + " jogadas × 100 = +" + winBonus, W / 2, BY + BH / 2 + 40, "#fbbf24");
+        showMsg("💰 +" + winBonus + " pts de bônus!", 2, "good");
+      }
       if (level >= NIVEIS) {
         state = "victory";
         clearSave();
       } else {
         state = "win";
         saveLevelStart(level + 1);
-        addFloat("🎉 Nível " + level + " completo! Bônus: +" + bonus, W / 2, BY + BH / 2, "#6ee7b7");
+        addFloat("🎉 Nível " + level + " completo!", W / 2, BY + BH / 2, "#6ee7b7");
       }
     } else if (moves <= 0) {
       if (bank > 0) {
@@ -1098,14 +1106,27 @@
     if (state === "win") {
       ctx.font = "900 40px 'Segoe UI', sans-serif";
       ctx.fillStyle = "#34d399";
-      ctx.fillText("Nível " + level + " de " + NIVEIS + "! 🎉", W / 2, 180);
+      ctx.fillText("Nível " + level + " de " + NIVEIS + "! 🎉", W / 2, 160);
       ctx.font = "600 19px 'Segoe UI', sans-serif";
       ctx.fillStyle = "#c4b5fd";
-      ctx.fillText("Pontos do nível: " + score, W / 2, 232);
+      ctx.fillText("Pontos do nível: " + score, W / 2, 210);
+      if (winBonus > 0) {
+        // notificação do bônus, no mesmo estilo do aviso de jogada extra
+        ctx.fillStyle = "#052e1f";
+        rr(W / 2 - 170, 234, 340, 52, 14);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(110,231,183,0.5)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = "#6ee7b7";
+        ctx.font = "800 17px 'Segoe UI', sans-serif";
+        ctx.fillText("💰 +" + winBonusMoves + " jogadas × 100 = +" + winBonus + " pts!", W / 2, 261);
+      }
       ctx.fillStyle = "#fbbf24";
-      ctx.fillText("Total: " + total, W / 2, 268);
-      drawButton(W / 2 - 110, 330, 220, 54, "Próximo nível ➜", { kind: "next" });
-      drawButton(W / 2 - 110, 402, 220, 48, "Tela inicial", { kind: "menu", color: "#4c1d95", color2: "#2e1065", font: "600 15px 'Segoe UI', sans-serif" });
+      ctx.font = "600 19px 'Segoe UI', sans-serif";
+      ctx.fillText("Total: " + total, W / 2, 312);
+      drawButton(W / 2 - 110, 348, 220, 54, "Próximo nível ➜", { kind: "next" });
+      drawButton(W / 2 - 110, 420, 220, 48, "Tela inicial", { kind: "menu", color: "#4c1d95", color2: "#2e1065", font: "600 15px 'Segoe UI', sans-serif" });
     } else if (state === "lose") {
       ctx.font = "900 40px 'Segoe UI', sans-serif";
       ctx.fillStyle = "#f472b6";
@@ -1122,14 +1143,27 @@
       ctx.fillText("🏆", W / 2, 160);
       ctx.font = "900 38px 'Segoe UI', sans-serif";
       ctx.fillStyle = "#fbbf24";
-      ctx.fillText("Você completou o jogo!", W / 2, 224);
+      ctx.fillText("Você completou o jogo!", W / 2, 216);
       ctx.font = "600 19px 'Segoe UI', sans-serif";
       ctx.fillStyle = "#c4b5fd";
-      ctx.fillText("Os " + NIVEIS + " níveis com o total de " + total + " pontos", W / 2, 270);
+      ctx.fillText("Os " + NIVEIS + " níveis com o total de " + total + " pontos", W / 2, 258);
+      if (winBonus > 0) {
+        // notificação do bônus, no mesmo estilo do aviso de jogada extra
+        ctx.fillStyle = "#052e1f";
+        rr(W / 2 - 170, 282, 340, 48, 14);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(110,231,183,0.5)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = "#6ee7b7";
+        ctx.font = "800 17px 'Segoe UI', sans-serif";
+        ctx.fillText("💰 Último bônus: +" + winBonus + " pts!", W / 2, 307);
+      }
       ctx.fillStyle = "#fbbf24";
-      ctx.fillText(recorde ? "🏆 Novo recorde: " + fmt(hi) : "🏆 Recorde: " + fmt(hi), W / 2, 306);
-      drawButton(W / 2 - 110, 360, 220, 54, "Jogar de novo 🔁", { kind: "play" });
-      drawButton(W / 2 - 110, 432, 220, 48, "Tela inicial", { kind: "menu", color: "#4c1d95", color2: "#2e1065", font: "600 15px 'Segoe UI', sans-serif" });
+      ctx.font = "600 19px 'Segoe UI', sans-serif";
+      ctx.fillText(recorde ? "🏆 Novo recorde: " + fmt(hi) : "🏆 Recorde: " + fmt(hi), W / 2, 352);
+      drawButton(W / 2 - 110, 384, 220, 54, "Jogar de novo 🔁", { kind: "play" });
+      drawButton(W / 2 - 110, 452, 220, 48, "Tela inicial", { kind: "menu", color: "#4c1d95", color2: "#2e1065", font: "600 15px 'Segoe UI', sans-serif" });
     }
   }
 
