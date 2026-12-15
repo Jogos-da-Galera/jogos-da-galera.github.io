@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Organiza-Latas 🗑️</title>
+  <style>
+    :root {
+      --bg: #120821;
+      --primary: #a855f7;
+      --accent: #e879f9;
+      --accent-2: #facc15;
+      --text: #f5f0ff;
+      --text-dim: #b9a8d9;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: radial-gradient(800px 400px at 50% -20%, #3b1a6e 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      gap: 12px;
+      padding: 16px;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    h1 {
+      font-size: 1.5rem;
+      background: linear-gradient(90deg, var(--accent), var(--primary));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    #hud {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.02rem;
+    }
+    #hud span { color: var(--accent); }
+    #nivel-label { color: var(--accent-2); }
+    canvas {
+      border: 3px solid var(--primary);
+      border-radius: 12px;
+      background: #160a26;
+      box-shadow: 0 10px 30px rgba(139, 47, 240, 0.4);
+      max-width: 100%;
+      height: auto;
+      touch-action: none;
+    }
+    #hint { color: var(--text-dim); font-size: 0.9rem; text-align: center; }
+    #botoes { display: flex; gap: 10px; }
+    #botoes button, #overlay button {
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 8px 16px;
+      border: 2px solid var(--primary);
+      border-radius: 10px;
+      background: rgba(168, 85, 247, 0.15);
+      color: var(--accent);
+      cursor: pointer;
+    }
+    #botoes button:active, #overlay button:active { background: var(--primary); color: #fff; }
+    #niveis {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 640px;
+    }
+    #niveis button {
+      min-width: 38px;
+      height: 38px;
+      padding: 0 6px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      border: 2px solid var(--primary);
+      border-radius: 9px;
+      background: rgba(168, 85, 247, 0.12);
+      color: var(--text);
+      cursor: pointer;
+    }
+    #niveis button.atual { background: var(--primary); color: #fff; }
+    #niveis button.feito { border-color: #22c55e; color: #4ade80; }
+    #niveis button.trancado { opacity: 0.35; cursor: default; }
+    #pad {
+      display: grid;
+      grid-template-columns: repeat(3, 64px);
+      grid-template-rows: repeat(2, 52px);
+      gap: 6px;
+    }
+    #pad button {
+      font-size: 1.4rem;
+      border: 2px solid var(--primary);
+      border-radius: 10px;
+      background: rgba(168, 85, 247, 0.15);
+      color: var(--accent);
+      cursor: pointer;
+    }
+    #pad button:active { background: var(--primary); color: #fff; }
+    .up { grid-column: 2; grid-row: 1; }
+    .left { grid-column: 1; grid-row: 2; }
+    .down { grid-column: 2; grid-row: 2; }
+    .right { grid-column: 3; grid-row: 2; }
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 4, 20, 0.82);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+    #overlay .caixa {
+      background: #251440;
+      border: 3px solid var(--primary);
+      border-radius: 16px;
+      padding: 28px 32px;
+      text-align: center;
+      max-width: 90%;
+      box-shadow: 0 10px 40px rgba(139, 47, 240, 0.5);
+    }
+    #overlay h2 { color: var(--accent); font-size: 1.5rem; margin-bottom: 10px; }
+    #overlay p { margin-bottom: 16px; line-height: 1.5; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1>🗑️ Organiza-Latas</h1>
+  <div id="hud">
+    <span id="nivel-label">Nível 1/12</span>
+    Movimentos: <span id="moves">0</span>
+    Empurrões: <span id="pushes">0</span>
+    Latas: <span id="done">0/0</span>
+    Recorde: <span id="best">—</span>
+  </div>
+  <canvas id="game" width="640" height="520"></canvas>
+  <div id="botoes">
+    <button id="btn-undo">↩️ Desfazer</button>
+    <button id="btn-reset">🔄 Reiniciar</button>
+  </div>
+  <div id="niveis"></div>
+  <p id="hint">Setas/WASD movem · empurre as latas até as vagas amarelas · Z desfaz · R reinicia</p>
+  <div id="pad">
+    <button class="up" data-dir="up">▲</button>
+    <button class="left" data-dir="left">◀</button>
+    <button class="down" data-dir="down">▼</button>
+    <button class="right" data-dir="right">▶</button>
+  </div>
+  <div id="overlay" class="hidden">
+    <div class="caixa">
+      <h2 id="ov-titulo"></h2>
+      <p id="ov-texto"></p>
+      <button id="ov-btn"></button>
+    </div>
+  </div>
+
+  <script>
+    // Níveis (Sokoban): # parede (container), . vaga, $ lata, * lata na vaga,
+    // @ faxineiro, + faxineiro na vaga. Todos verificados como solucionáveis.
+    const NIVEIS = [["##########", "#  . @.  #", "#.## $####", "# ##  ####", "#        #", "#   $  $ #", "#        #", "##########"], ["###########", "#       . #", "# ##  ### #", "# ## $###.#", "#.##  ### #", "#  $  @$  #", "#         #", "###########"], ["###########", "#  .  .   #", "# ##@$##  #", "#.##$ ##  #", "#       $ #", "#         #", "#  $  ###.#", "#     ### #", "###########"], ["############", "#  .  . .  #", "# ##  ###  #", "#.##  ###  #", "# ##       #", "#          #", "# $ $$## $ #", "#     ## @ #", "############"], ["############", "#      .   #", "# ##$ ##   #", "#.##  ## $ #", "#   $@     #", "#        $ #", "#.###.##   #", "# ### ## $ #", "# ### .    #", "############"], ["#############", "# .    .    #", "#.##  ##    #", "# ##$ ##    #", "#        $  #", "#  $@       #", "#.##$ ##  ###", "# ## $##  ###", "#  .  ##  ###", "#############"], ["#############", "#      .  . #", "#.##  ##  ###", "# ##  ##  ###", "#    $      #", "# $  @ $  $ #", "# ##  ##    #", "#.##$ ##    #", "# ##  .     #", "#############"], ["#############", "# .    .    #", "# ##  ##    #", "#.##  ##    #", "#    $      #", "#  $$  @$   #", "# ##  ##  ###", "#.##  ##  ###", "# $   ##$ ###", "#     .   . #", "#############"], ["##############", "# .    .  .  #", "#.##  ##  ####", "# ##$ ##  ####", "#            #", "# $     $$   #", "#.## $##@ ##.#", "# ##  ##  ## #", "#       $    #", "#            #", "##############"], ["##############", "#          . #", "# ##  ##  ##.#", "#.## $##  ## #", "# ##$ $ $ ## #", "# .       .  #", "# ##  ### ##.#", "#.## $### ## #", "#   $  @$    #", "#            #", "##############"], ["###############", "# .        .  #", "# ##  ###.##$ #", "# ##$ ### ##  #", "# $   ### $ $ #", "#     .       #", "#.###.##  ###.#", "# ### ##  ### #", "#     ##      #", "#  $        $@#", "#             #", "###############"], ["###############", "# .   . .  .  #", "# ##  ###.##  #", "# ##$ ### ##  #", "#   $ ###  $  #", "#     .       #", "#.###.##$ ##$ #", "# ### ##  ##  #", "#         @$  #", "#   $       $ #", "#             #", "###############"]];
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const nivelEl = document.getElementById("nivel-label");
+    const movesEl = document.getElementById("moves");
+    const pushesEl = document.getElementById("pushes");
+    const doneEl = document.getElementById("done");
+    const bestEl = document.getElementById("best");
+    const overlay = document.getElementById("overlay");
+    const ovTitulo = document.getElementById("ov-titulo");
+    const ovTexto = document.getElementById("ov-texto");
+    const ovBtn = document.getElementById("ov-btn");
+
+    // localStorage pode não estar disponível (iframe sandboxed sem allow-same-origin)
+    const store = (() => {
+      try {
+        localStorage.getItem("test");
+        return localStorage;
+      } catch (e) {
+        return null;
+      }
+    })();
+    const LS_PROG = "organiza-latas-prog";
+    let prog = { unlocked: 1, best: {} };
+    try {
+      const p = JSON.parse(store?.getItem(LS_PROG));
+      if (p && typeof p === "object") {
+        prog.unlocked = Number(p.unlocked) || 1;
+        prog.best = p.best && typeof p.best === "object" ? p.best : {};
+      }
+    } catch (e) {}
+    function saveProg() {
+      try { store?.setItem(LS_PROG, JSON.stringify(prog)); } catch (e) {}
+    }
+
+    let nivel = 0;
+    let walls, goals, boxes, player, w, h, cell, ox, oy;
+    let moves, pushes, undoStack, won, face;
+
+    function loadLevel(idx) {
+      nivel = idx;
+      const lines = NIVEIS[idx];
+      h = lines.length;
+      w = Math.max(...lines.map((l) => l.length));
+      walls = new Set();
+      goals = new Set();
+      boxes = new Set();
+      player = { x: 1, y: 1 };
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const c = lines[y][x] || " ";
+          const k = x + "," + y;
+          if (c === "#") walls.add(k);
+          if (c === "." || c === "*" || c === "+") goals.add(k);
+          if (c === "$" || c === "*") boxes.add(k);
+          if (c === "@" || c === "+") player = { x, y };
+        }
+      }
+      moves = 0;
+      pushes = 0;
+      undoStack = [];
+      won = false;
+      face = { x: 0, y: 1 };
+      cell = Math.min(Math.floor((canvas.width - 24) / w), Math.floor((canvas.height - 24) / h));
+      ox = Math.floor((canvas.width - w * cell) / 2);
+      oy = Math.floor((canvas.height - h * cell) / 2);
+      overlay.classList.add("hidden");
+      hud();
+      buildNiveis();
+      draw();
+    }
+
+    function snapshot() {
+      undoStack.push({ boxes: new Set(boxes), player: { ...player }, moves, pushes });
+      if (undoStack.length > 400) undoStack.shift();
+    }
+
+    function tryMove(dx, dy) {
+      if (won || !overlay.classList.contains("hidden")) return;
+      face = { x: dx, y: dy };
+      const nx = player.x + dx, ny = player.y + dy;
+      const k = nx + "," + ny;
+      if (walls.has(k)) { draw(); return; }
+      if (boxes.has(k)) {
+        const bx = nx + dx, by = ny + dy;
+        const kb = bx + "," + by;
+        if (walls.has(kb) || boxes.has(kb)) { draw(); return; }
+        snapshot();
+        boxes.delete(k);
+        boxes.add(kb);
+        player.x = nx;
+        player.y = ny;
+        moves++;
+        pushes++;
+      } else {
+        snapshot();
+        player.x = nx;
+        player.y = ny;
+        moves++;
+      }
+      hud();
+      if ([...boxes].every((b) => goals.has(b))) vencer();
+      draw();
+    }
+
+    function undo() {
+      if (won || !undoStack.length) return;
+      const s = undoStack.pop();
+      boxes = s.boxes;
+      player = s.player;
+      moves = s.moves;
+      pushes = s.pushes;
+      hud();
+      draw();
+    }
+
+    function vencer() {
+      won = true;
+      const key = String(nivel);
+      let recorde = false;
+      if (prog.best[key] === undefined || moves < prog.best[key]) {
+        prog.best[key] = moves;
+        recorde = true;
+      }
+      if (prog.unlocked === nivel + 1 && nivel + 1 < NIVEIS.length) prog.unlocked = nivel + 2;
+      saveProg();
+      buildNiveis();
+      hud();
+      if (nivel + 1 >= NIVEIS.length) {
+        showOverlay(
+          "🏆 Mutirão completo!",
+          `Você organizou as ${NIVEIS.length} áreas do evento!<br>Movimentos: <b>${moves}</b> · Empurrões: <b>${pushes}</b>`,
+          "Jogar de novo",
+          () => loadLevel(0)
+        );
+      } else {
+        showOverlay(
+          `🎉 Nível ${nivel + 1} concluído!`,
+          `Movimentos: <b>${moves}</b> · Empurrões: <b>${pushes}</b><br>` +
+            (recorde ? "🏆 Novo recorde!" : `Recorde do nível: <b>${prog.best[key]}</b>`),
+          "Próximo nível ➡️",
+          () => loadLevel(nivel + 1)
+        );
+      }
+    }
+
+    function showOverlay(titulo, texto, btnLabel, action) {
+      ovTitulo.textContent = titulo;
+      ovTexto.innerHTML = texto;
+      ovBtn.textContent = btnLabel;
+      ovBtn.onclick = () => {
+        overlay.classList.add("hidden");
+        action();
+      };
+      overlay.classList.remove("hidden");
+      ovBtn.focus();
+    }
+
+    function hud() {
+      nivelEl.textContent = `Nível ${nivel + 1}/${NIVEIS.length}`;
+      movesEl.textContent = moves;
+      pushesEl.textContent = pushes;
+      const d = [...boxes].filter((b) => goals.has(b)).length;
+      doneEl.textContent = `${d}/${boxes.size}`;
+      bestEl.textContent = prog.best[String(nivel)] ?? "—";
+    }
+
+    function buildNiveis() {
+      const el = document.getElementById("niveis");
+      el.innerHTML = "";
+      NIVEIS.forEach((_, i) => {
+        const b = document.createElement("button");
+        const feito = prog.best[String(i)] !== undefined;
+        const trancado = i + 1 > prog.unlocked;
+        if (trancado) {
+          b.textContent = "🔒";
+          b.classList.add("trancado");
+        } else {
+          b.textContent = i + 1;
+          if (feito) b.classList.add("feito");
+          if (i === nivel) b.classList.add("atual");
+          b.addEventListener("click", () => loadLevel(i));
+        }
+        el.appendChild(b);
+      });
+    }
+
+    // ---------- desenho ----------
+
+    function roundRect(x, y, w2, h2, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w2, y, x + w2, y + h2, r);
+      ctx.arcTo(x + w2, y + h2, x, y + h2, r);
+      ctx.arcTo(x, y + h2, x, y, r);
+      ctx.arcTo(x, y, x + w2, y, r);
+      ctx.closePath();
+    }
+
+    function draw() {
+      ctx.fillStyle = "#160a26";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // piso (asfalto do pátio)
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (walls.has(x + "," + y)) continue;
+          ctx.fillStyle = (x + y) % 2 ? "#1d1033" : "#221239";
+          ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+        }
+      }
+
+      // vagas demarcadas (pintadas no chão)
+      goals.forEach((k) => {
+        const [x, y] = k.split(",").map(Number);
+        const gx = ox + x * cell, gy = oy + y * cell;
+        const inset = cell * 0.16;
+        ctx.save();
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.85)";
+        ctx.lineWidth = Math.max(2, cell * 0.06);
+        ctx.setLineDash([cell * 0.18, cell * 0.12]);
+        roundRect(gx + inset, gy + inset, cell - inset * 2, cell - inset * 2, cell * 0.14);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(250, 204, 21, 0.10)";
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // containers/paredes (chapas onduladas)
+      walls.forEach((k) => {
+        const [x, y] = k.split(",").map(Number);
+        const wx = ox + x * cell, wy = oy + y * cell;
+        ctx.fillStyle = "#4c1d95";
+        ctx.fillRect(wx, wy, cell, cell);
+        ctx.fillStyle = "#5b21b6";
+        ctx.fillRect(wx, wy, cell, cell * 0.16);
+        ctx.strokeStyle = "rgba(30, 10, 60, 0.55)";
+        ctx.lineWidth = Math.max(1, cell * 0.045);
+        for (let i = 1; i <= 2; i++) {
+          const rx = wx + (cell * i) / 3;
+          ctx.beginPath();
+          ctx.moveTo(rx, wy + cell * 0.16);
+          ctx.lineTo(rx, wy + cell);
+          ctx.stroke();
+        }
+      });
+
+      // latas (contêineres de lixo)
+      boxes.forEach((k) => {
+        const [x, y] = k.split(",").map(Number);
+        drawBin(ox + x * cell, oy + y * cell, goals.has(k));
+      });
+
+      drawPlayer();
+    }
+
+    function drawBin(gx, gy, noVaga) {
+      const pad = cell * 0.14;
+      const bx = gx + pad, by = gy + pad * 1.25;
+      const bw = cell - pad * 2, bh = cell - pad * 2.1;
+      ctx.save();
+      if (noVaga) {
+        ctx.shadowColor = "rgba(250, 204, 21, 0.9)";
+        ctx.shadowBlur = cell * 0.35;
+      }
+      // corpo
+      ctx.fillStyle = noVaga ? "#22c55e" : "#3b82f6";
+      roundRect(bx, by, bw, bh, cell * 0.1);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      // tampa
+      ctx.fillStyle = noVaga ? "#16a34a" : "#2563eb";
+      roundRect(bx - cell * 0.04, by - cell * 0.1, bw + cell * 0.08, cell * 0.18, cell * 0.06);
+      ctx.fill();
+      // alça
+      ctx.fillStyle = noVaga ? "#15803d" : "#1d4ed8";
+      ctx.fillRect(bx + bw * 0.3, by - cell * 0.16, bw * 0.4, cell * 0.07);
+      // rodas
+      ctx.fillStyle = "#1e1b2e";
+      ctx.beginPath();
+      ctx.arc(bx + bw * 0.22, by + bh + cell * 0.02, cell * 0.08, 0, Math.PI * 2);
+      ctx.arc(bx + bw * 0.78, by + bh + cell * 0.02, cell * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      // visto quando está na vaga
+      if (noVaga) {
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = Math.max(2, cell * 0.08);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(bx + bw * 0.3, by + bh * 0.52);
+        ctx.lineTo(bx + bw * 0.45, by + bh * 0.68);
+        ctx.lineTo(bx + bw * 0.72, by + bh * 0.32);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawPlayer() {
+      const cx = ox + player.x * cell + cell / 2;
+      const cy = oy + player.y * cell + cell / 2;
+      const r = cell * 0.34;
+      ctx.save();
+      // corpo (colete de segurança)
+      ctx.fillStyle = "#f97316";
+      roundRect(cx - r * 0.85, cy - r * 0.15, r * 1.7, r * 1.15, r * 0.35);
+      ctx.fill();
+      // faixa reflexiva
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(cx - r * 0.14, cy - r * 0.15, r * 0.28, r * 1.15);
+      // cabeça
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath();
+      ctx.arc(cx, cy - r * 0.55, r * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+      // boné
+      ctx.fillStyle = "#a855f7";
+      ctx.beginPath();
+      ctx.arc(cx, cy - r * 0.62, r * 0.6, Math.PI, 0);
+      ctx.fill();
+      ctx.fillRect(cx - r * 0.6, cy - r * 0.68, r * 1.2, r * 0.16);
+      // olhinhos (seguem a direção)
+      ctx.fillStyle = "#1d1033";
+      const ex = face.x * r * 0.16, ey = face.y * r * 0.14;
+      ctx.beginPath();
+      ctx.arc(cx - r * 0.2 + ex, cy - r * 0.42 + ey, r * 0.09, 0, Math.PI * 2);
+      ctx.arc(cx + r * 0.2 + ex, cy - r * 0.42 + ey, r * 0.09, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // ---------- controles ----------
+
+    const KEYMAP = {
+      ArrowUp: [0, -1], KeyW: [0, -1],
+      ArrowDown: [0, 1], KeyS: [0, 1],
+      ArrowLeft: [-1, 0], KeyA: [-1, 0],
+      ArrowRight: [1, 0], KeyD: [1, 0],
+    };
+
+    document.addEventListener("keydown", (e) => {
+      if (!overlay.classList.contains("hidden")) {
+        if (e.code === "Enter" || e.code === "Space") {
+          e.preventDefault();
+          ovBtn.click();
+        }
+        return;
+      }
+      if (KEYMAP[e.code]) {
+        e.preventDefault();
+        tryMove(...KEYMAP[e.code]);
+      } else if (e.code === "KeyZ" || e.code === "KeyU") {
+        e.preventDefault();
+        undo();
+      } else if (e.code === "KeyR") {
+        e.preventDefault();
+        loadLevel(nivel);
+      }
+    });
+
+    document.getElementById("btn-undo").addEventListener("click", undo);
+    document.getElementById("btn-reset").addEventListener("click", () => loadLevel(nivel));
+
+    document.querySelectorAll("#pad button").forEach((btn) => {
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[btn.dataset.dir];
+        if (d) tryMove(...d);
+      });
+    });
+
+    // swipe no canvas
+    let touchStart = null;
+    canvas.addEventListener("touchstart", (e) => {
+      touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+    canvas.addEventListener("touchend", (e) => {
+      if (!touchStart) return;
+      const dx = e.changedTouches[0].clientX - touchStart.x;
+      const dy = e.changedTouches[0].clientY - touchStart.y;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        if (dx !== 0) tryMove(dx > 0 ? 1 : -1, 0);
+      } else if (dy !== 0) tryMove(0, dy > 0 ? 1 : -1);
+      touchStart = null;
+    }, { passive: true });
+
+    loadLevel(0);
+  </script>
+</body>
+</html>

@@ -325,5 +325,16 @@
       "Ritmo",
       "Reflexo"
     ]
+  },
+  {
+    "id": "organiza-latas",
+    "dificuldade": 3,
+    "nome": "Organiza-Latas",
+    "descricao": "A festa acabou, a galera foi embora, mas a bagagem ficou! 🎪🏟️ Empurre as grandes latas de lixo até as vagas demarcadas no chão — mas atenção: lata encostada em canto não sai mais nunca, pense antes de cada empurrada! O desfazer (Z) é seu amigo quando o bicho pegar. São 12 níveis de dificuldade crescente, da saída do estádio à manhã de carnaval: 🗑️🧹 você manda no mutirão?",
+    "categorias": [
+      "Puzzle",
+      "Estratégia",
+      "Clássicos"
+    ]
   }
 ]

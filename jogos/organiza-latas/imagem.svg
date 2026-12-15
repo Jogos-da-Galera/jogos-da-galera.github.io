@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 480 300">
+  <defs>
+    <linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b1a6e"/>
+      <stop offset="1" stop-color="#120821"/>
+    </linearGradient>
+    <linearGradient id="piso" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#221239"/>
+      <stop offset="1" stop-color="#1a0d2e"/>
+    </linearGradient>
+  </defs>
+
+  <!-- fundo -->
+  <rect width="480" height="300" fill="url(#ceu)"/>
+
+  <!-- confetes de festa acabada -->
+  <circle cx="60" cy="40" r="4" fill="#e879f9" opacity="0.8"/>
+  <circle cx="150" cy="26" r="3" fill="#facc15" opacity="0.8"/>
+  <circle cx="260" cy="44" r="4" fill="#a855f7" opacity="0.8"/>
+  <circle cx="360" cy="24" r="3" fill="#e879f9" opacity="0.8"/>
+  <circle cx="430" cy="50" r="4" fill="#facc15" opacity="0.8"/>
+  <rect x="100" y="52" width="8" height="8" rx="2" fill="#facc15" opacity="0.7" transform="rotate(20 104 56)"/>
+  <rect x="320" y="48" width="8" height="8" rx="2" fill="#a855f7" opacity="0.7" transform="rotate(-15 324 52)"/>
+
+  <!-- piso do pátio -->
+  <rect x="0" y="90" width="480" height="210" fill="url(#piso)"/>
+  <g stroke="rgba(168,85,247,0.10)" stroke-width="1">
+    <line x1="0" y1="140" x2="480" y2="140"/>
+    <line x1="0" y1="190" x2="480" y2="190"/>
+    <line x1="0" y1="240" x2="480" y2="240"/>
+    <line x1="96" y1="90" x2="96" y2="300"/>
+    <line x1="192" y1="90" x2="192" y2="300"/>
+    <line x1="288" y1="90" x2="288" y2="300"/>
+    <line x1="384" y1="90" x2="384" y2="300"/>
+  </g>
+
+  <!-- containers (paredes) -->
+  <g>
+    <rect x="30" y="100" width="70" height="56" rx="6" fill="#4c1d95"/>
+    <rect x="30" y="100" width="70" height="10" rx="4" fill="#5b21b6"/>
+    <line x1="53" y1="112" x2="53" y2="156" stroke="rgba(30,10,60,0.55)" stroke-width="3"/>
+    <line x1="77" y1="112" x2="77" y2="156" stroke="rgba(30,10,60,0.55)" stroke-width="3"/>
+
+    <rect x="380" y="100" width="70" height="56" rx="6" fill="#4c1d95"/>
+    <rect x="380" y="100" width="70" height="10" rx="4" fill="#5b21b6"/>
+    <line x1="403" y1="112" x2="403" y2="156" stroke="rgba(30,10,60,0.55)" stroke-width="3"/>
+    <line x1="427" y1="112" x2="427" y2="156" stroke="rgba(30,10,60,0.55)" stroke-width="3"/>
+
+    <rect x="205" y="96" width="70" height="40" rx="6" fill="#4c1d95"/>
+    <rect x="205" y="96" width="70" height="9" rx="4" fill="#5b21b6"/>
+    <line x1="228" y1="107" x2="228" y2="136" stroke="rgba(30,10,60,0.55)" stroke-width="3"/>
+    <line x1="252" y1="107" x2="252" y2="136" stroke="rgba(30,10,60,0.55)" stroke-width="3"/>
+  </g>
+
+  <!-- vagas demarcadas -->
+  <g>
+    <rect x="140" y="180" width="64" height="64" rx="10" fill="rgba(250,204,21,0.10)"
+          stroke="#facc15" stroke-width="3" stroke-dasharray="10 7"/>
+    <rect x="300" y="200" width="56" height="56" rx="9" fill="rgba(250,204,21,0.10)"
+          stroke="#facc15" stroke-width="3" stroke-dasharray="9 6"/>
+  </g>
+
+  <!-- lata azul (fora da vaga) -->
+  <g>
+    <rect x="146" y="192" width="52" height="44" rx="7" fill="#3b82f6"/>
+    <rect x="142" y="186" width="60" height="10" rx="4" fill="#2563eb"/>
+    <rect x="160" y="181" width="24" height="5" rx="2" fill="#1d4ed8"/>
+    <circle cx="158" cy="240" r="5" fill="#1e1b2e"/>
+    <circle cx="186" cy="240" r="5" fill="#1e1b2e"/>
+  </g>
+
+  <!-- lata verde (já na vaga, com visto) -->
+  <g>
+    <rect x="305" y="210" width="46" height="40" rx="7" fill="#22c55e"/>
+    <rect x="301" y="204" width="54" height="10" rx="4" fill="#16a34a"/>
+    <rect x="316" y="199" width="22" height="5" rx="2" fill="#15803d"/>
+    <circle cx="316" cy="254" r="5" fill="#1e1b2e"/>
+    <circle cx="340" cy="254" r="5" fill="#1e1b2e"/>
+    <path d="M316 230 L325 239 L342 219" fill="none" stroke="#facc15" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- faxineiro(a) -->
+  <g>
+    <rect x="236" y="212" width="30" height="26" rx="9" fill="#f97316"/>
+    <rect x="248" y="212" width="6" height="26" fill="#facc15"/>
+    <circle cx="251" cy="202" r="13" fill="#fde68a"/>
+    <path d="M238 200 A13 13 0 0 1 264 200 Z" fill="#a855f7"/>
+    <rect x="238" y="197" width="26" height="5" rx="2" fill="#a855f7"/>
+    <circle cx="246" cy="205" r="2" fill="#1d1033"/>
+    <circle cx="256" cy="205" r="2" fill="#1d1033"/>
+  </g>
+
+  <!-- vassoura encostada -->
+  <g>
+    <line x1="284" y1="196" x2="296" y2="248" stroke="#b9a8d9" stroke-width="4" stroke-linecap="round"/>
+    <path d="M292 244 L304 244 L308 262 L288 262 Z" fill="#facc15"/>
+  </g>
+</svg>
