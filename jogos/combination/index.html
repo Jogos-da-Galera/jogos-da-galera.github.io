@@ -186,7 +186,7 @@ const G = {
   state:"menu",        // menu | intro | play | gameover | victory | pause
   phase:"waves",       // waves | boss | drop  (dentro do play)
   prevState:"menu",
-  time:0, score:0, lives:3, stage:0,
+  time:0, score:0, lives:5, maxLives:5, kills:0, stage:0, barrierHp:12, barrierMaxHp:12,
   owned:[], levels:{}, mix:[],
   bgY:0, shake:0,
   introT:0, dropT:0, nextT:0,
@@ -196,7 +196,8 @@ const G = {
   high: parseInt(localStorage.getItem("combination-high")||"0",10),
 };
 let player = { x:W/2, y:H-84, speed:340, inv:0, fireCd:0, headBob:0 };
-let enemies=[], bullets=[], ebullets=[], particles=[], pickup=null, boss=null;
+let enemies=[], bullets=[], ebullets=[], particles=[], pickup=null, boss=null, hearts=[], powerups=[];
+const barrierY = H-30;
 let toSpawn=0, spawnT=0;
 const stageCfg = () => STAGES[G.stage];
 
@@ -589,6 +590,7 @@ function updateEnemies(dt){
   const cfg=stageCfg();
   for(let i=enemies.length-1;i>=0;i--){
     const e=enemies[i];
+    let dead=false;
     e.t+=dt; e.flash=Math.max(0,e.flash-dt);
     e.y+=e.speed*dt;
     e.x+=Math.sin(e.t*e.swayF+e.ph)*e.swayA*dt;
@@ -604,34 +606,53 @@ function updateEnemies(dt){
         }
       }
     }
-    if(e.y>H+50){ enemies.splice(i,1); continue; }
     // colisão com jogador
-    if(player.inv<=0 && Math.abs(e.x-player.x)<e.size+22 && Math.abs(e.y-player.y)<e.size+20){
-      enemies.splice(i,1); boom(e.x,e.y,ENEMY_TYPES[e.type].color,16); hurtPlayer(); continue;
+    if(!dead && player.inv<=0 && Math.abs(e.x-player.x)<e.size+22 && Math.abs(e.y-player.y)<e.size+20){
+      enemies.splice(i,1); boom(e.x,e.y,ENEMY_TYPES[e.type].color,16); hurtPlayer(); dead=true;
     }
     // colisão com tiros
-    for(let j=bullets.length-1;j>=0;j--){
-      const b=bullets[j];
-      if(Math.abs(b.x-e.x)<e.size+b.r && Math.abs(b.y-e.y)<e.size+b.r){
-        bullets.splice(j,1);
-        if(matchWeak(b.els,e.weak)){
-          const dmg=Math.max(1,b.els.length);
-          e.hp-=dmg; e.flash=.12; sfx.hit();
-          boom(b.x,b.y,e.weak.length?ELEMENTS[e.weak[0]].glow:"#fff",6+dmg*3,110);
-          if(e.hp<=0){
-            enemies.splice(i,1);
-            const pts=(10+e.weak.length*10)*(1+G.stage*.15);
-            G.score+=Math.round(pts);
-            boom(e.x,e.y,ENEMY_TYPES[e.type].color,18,200);
-            sfx.explode(false);
-            G.shake=Math.max(G.shake,3);
+    if(!dead){
+      for(let j=bullets.length-1;j>=0;j--){
+        const b=bullets[j];
+        if(Math.abs(b.x-e.x)<e.size+b.r && Math.abs(b.y-e.y)<e.size+b.r){
+          bullets.splice(j,1);
+          if(matchWeak(b.els,e.weak)){
+            const dmg=Math.max(1,b.els.length);
+            e.hp-=dmg; e.flash=.12; sfx.hit();
+            boom(b.x,b.y,e.weak.length?ELEMENTS[e.weak[0]].glow:"#fff",6+dmg*3,110);
+            if(e.hp<=0){
+              enemies.splice(i,1);
+              addKill(e.x,e.y);
+              const pts=(10+e.weak.length*10)*(1+G.stage*.15);
+              G.score+=Math.round(pts);
+              boom(e.x,e.y,ENEMY_TYPES[e.type].color,18,200);
+              sfx.explode(false);
+              G.shake=Math.max(G.shake,3);
+              dead=true;
+            }
+          } else {
+            sfx.clang();
+            particles.push({x:b.x,y:b.y,vx:0,vy:-40,life:.3,maxLife:.3,color:"#9e9e9e",size:4,grav:0});
           }
-        } else {
-          sfx.clang();
-          particles.push({x:b.x,y:b.y,vx:0,vy:-40,life:.3,maxLife:.3,color:"#9e9e9e",size:4,grav:0});
+          break;
         }
-        break;
       }
+    }
+    // BARREIRA: inimigo que chega ao fundo a danifica e explode
+    if(!dead && G.barrierHp>0 && e.y+e.size*0.4>=barrierY){
+      const dmg=Math.max(1,Math.floor(e.size/9));
+      G.barrierHp=Math.max(0,G.barrierHp-dmg);
+      enemies.splice(i,1);
+      boom(e.x,barrierY-4,"#ffd54f",16,170);
+      sfx.explode(false);
+      G.shake=Math.max(G.shake,3);
+      onBarrierHit();
+      dead=true;
+    }
+    // invasão: barreira destruída e inimigo passa pela base
+    if(!dead && e.y>H+50){
+      if(G.barrierHp<=0) hurtPlayer();
+      enemies.splice(i,1);
     }
   }
 }
@@ -713,6 +734,7 @@ function killBoss(){
   const b=boss;
   boom(b.x,b.y,"#ffd54f",50,320); boom(b.x,b.y,ENEMY_TYPES[b.type].color,40,260);
   G.score+=300+G.stage*100;
+  addKill(b.x,b.y);
   G.shake=10; sfx.explode(true);
   // elemento do chefe cai como presente (novos nos 9 primeiros,
   // depois o chefe dá um nível extra num elemento já roubado)
@@ -738,9 +760,10 @@ function updateParticles(dt){
 function showBanner(t,sub,dur){ G.banner=t; G.bannerSub=sub||""; G.bannerT=dur||2; }
 function showToast(t){ G.toast=t; G.toastT=1.4; }/* ---------------- FLUXO DO JOGO ---------------- */
 function startGame(){
-  G.state="play"; G.score=0; G.lives=3; G.stage=0;
+  G.state="play"; G.score=0; G.lives=5; G.stage=0; G.kills=0;
+  G.barrierHp=G.barrierMaxHp;
   G.owned=[]; G.levels={}; G.mix=[];
-  enemies=[]; bullets=[]; ebullets=[]; particles=[]; pickup=null; boss=null;
+  enemies=[]; bullets=[]; ebullets=[]; particles=[]; pickup=null; boss=null; hearts=[]; powerups=[];
   player.x=W/2; player.inv=1; player.fireCd=0;
   startStage();
   refreshElemBar();
@@ -792,6 +815,103 @@ function collectElement(el){
   refreshElemBar();
   // avança de fase
   G.nextT=2.6;
+}
+
+/* ---------------- CORAÇÃO (a cada 10 abates) ---------------- */
+function addKill(x,y){
+  G.kills++;
+  if(G.kills%10===0) spawnHeart(x,y);
+}
+function spawnHeart(x,y){
+  const hx=Math.max(30,Math.min(W-30,x));
+  const hy=Math.max(60,Math.min(H-160,y));
+  hearts.push({x:hx,y:hy,t:0});
+  showBanner("❤️ CORAÇÃO!","A cada 10 abates dá +1 vida — pegue!",1.8);
+  sfx.power();
+}
+function updateHearts(dt){
+  for(let i=hearts.length-1;i>=0;i--){
+    const h=hearts[i];
+    h.t+=dt;
+    h.y+=45*dt;
+    const dx=player.x-h.x, dy=player.y-h.y, d=Math.hypot(dx,dy);
+    if(d>1&&d<110){ h.x+=dx/d*330*dt; h.y+=dy/d*330*dt; }
+    if(d<26){ hearts.splice(i,1); collectHeart(); }
+    else if(h.y>H+30){ hearts.splice(i,1); }
+  }
+}
+function collectHeart(){
+  if(G.lives<G.maxLives){
+    G.lives++;
+    sfx.power();
+    boom(player.x,player.y-20,"#ff5252",20,190);
+    showToast("❤️ +1 vida!");
+  } else {
+    G.score+=50;
+    sfx.click();
+    showToast("Vidas cheias! +50 pontos");
+  }
+}
+/* ---------------- BARREIRA + POWER-UPS ---------------- */
+function onBarrierHit(){
+  if(G.barrierHp<=0){
+    spawnPowerup("repair");
+    showBanner("💥 BARREIRA DESTRUÍDA!","Invasões custam vidas — pegue o 🛡️!",2.2);
+    sfx.explode(true);
+    G.shake=8;
+  } else if(Math.random()<0.6){
+    spawnPowerup("repair");
+  }
+}
+function spawnPowerup(type){
+  if(powerups.filter(p=>p.type===type).length>=2) return;
+  powerups.push({x:40+Math.random()*(W-80), y:-20, t:0, type});
+}
+function updatePowerups(dt){
+  for(let i=powerups.length-1;i>=0;i--){
+    const p=powerups[i];
+    p.t+=dt;
+    p.y+=55*dt;
+    const dx=player.x-p.x, dy=player.y-p.y, d=Math.hypot(dx,dy);
+    if(d>1&&d<110){ p.x+=dx/d*330*dt; p.y+=dy/d*330*dt; }
+    if(d<26){ powerups.splice(i,1); applyPowerup(p.type); }
+    else if(p.y>H+30){ powerups.splice(i,1); }
+  }
+}
+function applyPowerup(type){
+  if(type==="repair"){
+    if(G.barrierHp>=G.barrierMaxHp){
+      G.score+=30; sfx.click(); showToast("Barreira já está no máximo! +30 pts");
+    } else {
+      G.barrierHp=Math.min(G.barrierMaxHp,G.barrierHp+5);
+      sfx.power(); boom(player.x,player.y-20,"#4fc3f7",18,180);
+      showToast("🛡️ Barreira reparada (+5)!");
+    }
+  }
+}
+function drawBarrier(){
+  const ratio=Math.max(0,G.barrierHp)/G.barrierMaxHp;
+  if(G.barrierHp<=0){
+    ctx.save(); ctx.globalAlpha=.4; ctx.fillStyle="#455a64";
+    for(let i=0;i<6;i++){ const x=30+hash(i*5.5)*(W-60); ctx.fillRect(x,barrierY-6,10,8); }
+    ctx.restore();
+    return;
+  }
+  const col = ratio>0.5?"#4fc3f7": ratio>0.25?"#ffee58":"#ff5252";
+  const segW=22, gap=7;
+  const n=Math.floor((W-40+gap)/(segW+gap));
+  ctx.save();
+  ctx.globalAlpha=0.9;
+  for(let i=0;i<n;i++){
+    if(hash(i*7.31)>=ratio) continue;
+    const x=20+i*(segW+gap);
+    ctx.fillStyle=col; rr(x,barrierY-9,segW,11,3); ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.35)"; rr(x,barrierY-9,segW,4,3); ctx.fill();
+    ctx.fillStyle="rgba(0,0,0,.25)"; rr(x,barrierY-2,segW,4,2); ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle="rgba(0,0,0,.5)"; rr(20,barrierY-20,W-40,5,2.5); ctx.fill();
+  ctx.fillStyle=col; rr(20,barrierY-20,(W-40)*ratio,5,2.5); ctx.fill();
 }
 function nextStage(){
   G.stage++;
@@ -854,7 +974,7 @@ function update(dt){
   if(G.state!=="play") return;
 
   const cfg=stageCfg();
-  G.bgY+=cfg.bg*dt;
+  G.bgY+=cfg.bg*dt*0.4;
   player.inv=Math.max(0,player.inv-dt);
   player.fireCd=Math.max(0,player.fireCd-dt);
 
@@ -871,6 +991,8 @@ function update(dt){
   if(G.phase==="waves") updateWave(dt);
   else if(G.phase==="boss"&&boss) updateBoss(dt);
   else if(G.phase==="drop") updateDrop(dt);
+  updateHearts(dt);
+  updatePowerups(dt);
 
   // tiros do jogador
   for(let i=bullets.length-1;i>=0;i--){
@@ -888,7 +1010,9 @@ function update(dt){
     }
   }
   if(G.phase==="waves") updateEnemies(dt);
-  else { for(let i=enemies.length-1;i>=0;i--){ const e=enemies[i]; e.y+=e.speed*dt*.4; e.x+=Math.sin(e.t*2+e.ph)*20*dt; e.t+=dt; if(e.y>H+50) enemies.splice(i,1); } }
+  else { for(let i=enemies.length-1;i>=0;i--){ const e=enemies[i]; e.y+=e.speed*dt*.4; e.x+=Math.sin(e.t*2+e.ph)*20*dt; e.t+=dt;
+    if(G.barrierHp>0 && e.y+e.size*0.4>=barrierY){ G.barrierHp=Math.max(0,G.barrierHp-Math.max(1,Math.floor(e.size/9))); enemies.splice(i,1); boom(e.x,barrierY-4,"#ffd54f",12,150); onBarrierHit(); }
+    else if(e.y>H+50){ if(G.barrierHp<=0) hurtPlayer(); enemies.splice(i,1); } } }
 
   if(G.nextT>0){ G.nextT-=dt; if(G.nextT<=0) nextStage(); }
 }
@@ -1004,6 +1128,29 @@ function render(){
     ctx.restore();
   }
 
+  // corações (a cada 10 abates)
+  hearts.forEach(h=>{
+    ctx.save();
+    ctx.globalAlpha=.9;
+    ctx.fillStyle="rgba(255,82,82,.5)";
+    ctx.beginPath(); ctx.arc(h.x,h.y,15+Math.sin(h.t*6)*3,0,7); ctx.fill();
+    ctx.font="22px serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText("❤️",h.x,h.y);
+    ctx.restore();
+  });
+
+  // power-ups (reparo de barreira)
+  powerups.forEach(p=>{
+    ctx.save();
+    ctx.globalAlpha=.9;
+    ctx.fillStyle="rgba(79,195,247,.5)";
+    ctx.beginPath(); ctx.arc(p.x,p.y,15+Math.sin(p.t*6)*3,0,7); ctx.fill();
+    ctx.font="22px serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText("🛡️",p.x,p.y);
+    ctx.restore();
+  });
+
+  drawBarrier();
   enemies.forEach(drawEnemy);
   if(boss) drawBoss();
 
@@ -1104,9 +1251,9 @@ function drawHUD(){
   const c=stageCfg();
   ctx.fillText("FASE "+(G.stage+1)+"/"+STAGES.length+" · "+c.icon+(c.night?"🌙":""),W/2,11);
   ctx.textAlign="right";
-  let hearts="";
-  for(let i=0;i<5;i++) hearts+=i<G.lives?"❤️":"🖤";
-  ctx.fillText(hearts,W-10,11);
+  let heartsStr="";
+  for(let i=0;i<G.maxLives;i++) heartsStr+=i<G.lives?"❤️":"🖤";
+  ctx.fillText(heartsStr,W-10,11);
   // mistura atual (embaixo, discreto)
   if(G.mix.length){
     ctx.textAlign="left"; ctx.font="14px serif";
@@ -1152,16 +1299,17 @@ function drawMenu(){
   });
 
   // regras
-  ctx.fillStyle="rgba(0,0,0,.5)"; rr(W/2-200,370,400,190,14); ctx.fill();
+  ctx.fillStyle="rgba(0,0,0,.5)"; rr(W/2-200,370,400,205,14); ctx.fill();
   ctx.fillStyle="#fff"; ctx.font="bold 15px system-ui";
-  ctx.fillText("COMO JOGAR",W/2,395);
+  ctx.fillText("COMO JOGAR",W/2,393);
   ctx.font="13px system-ui"; ctx.fillStyle="#e1bee7";
   const rules=[
     "👀 Cada monstro mostra QUAIS elementos o matam.",
     "🧪 Monte a mistura exata (até 3) e atire!",
-    "👑 Chefes dão elementos novos pro seu canhão.",
+    "👑 Chefes dão elementos pro seu canhão.",
+    "🛡️ Defenda a BARREIRA no fundo — eles a destroem!",
+    "🛠️ Colete o power-up 🛡️ para reparar a barreira.",
     "🌊 12 fases: floresta, praia, cidade, fábrica...",
-    "💀 Zumbis, múmias, vampiros, robôs e mais!",
   ];
   rules.forEach((r,i)=> ctx.fillText(r,W/2,425+i*26));
 
