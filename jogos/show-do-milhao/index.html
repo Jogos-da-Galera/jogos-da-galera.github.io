@@ -170,6 +170,38 @@
     border-radius: 4px;
     margin-top: 6px;
   }
+  /* Seleção de tema/categoria */
+  .themes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%;
+    max-width: 480px;
+  }
+  .theme-btn {
+    background: #241352;
+    border: 2px solid #4c2d96;
+    border-radius: 12px;
+    color: #fff;
+    padding: 12px 10px;
+    font-size: .95rem;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all .15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .theme-btn:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .theme-btn.sel {
+    border-color: var(--gold);
+    background: #3d1d78;
+    box-shadow: 0 0 12px rgba(250,204,21,.35);
+  }
+  .theme-btn small { font-weight: 600; font-size: .72rem; color: #9d8ac2; }
+  .theme-btn .done-badge { color: var(--green); font-size: .74rem; font-weight: 800; }
   /* Botões grandes */
   .btn {
     background: linear-gradient(135deg, var(--primary), #7c3aed);
@@ -1004,12 +1036,210 @@ const POOL = [
     ]
 ];
 
+// ── Temas (categorias) ────────────────────────────────────────────────
+const CATS = [
+  { id: "todos", nome: "Todos", emoji: "🎲" },
+  { id: "pokemon", nome: "Pokémon", emoji: "⚡" },
+  { id: "matematica", nome: "Matemática", emoji: "➗" },
+  { id: "historia", nome: "História", emoji: "🏛️" },
+  { id: "gerais", nome: "Conhecimentos Gerais", emoji: "🌍" }
+];
+const catName = (id) => (CATS.find(c => c.id === id) || CATS[0]).nome;
+
+// Banco exclusivo do tema Pokémon (mesma estrutura do POOL: 15 níveis)
+const POKEMON_POOL = [
+  // Nível 1
+  [
+    { q: "Qual Pokémon é o parceiro do Ash na série?", a: ["Pikachu", "Bulbasaur", "Charmander", "Squirtle"], c: 0 },
+    { q: "Qual é o tipo do Pikachu?", a: ["Elétrico", "Fogo", "Água", "Planta"], c: 0 }
+  ],
+  // Nível 2
+  [
+    { q: "Qual é o tipo do Charmander?", a: ["Fogo", "Água", "Planta", "Voador"], c: 0 },
+    { q: "Qual é o tipo do Squirtle?", a: ["Água", "Fogo", "Elétrico", "Pedra"], c: 0 }
+  ],
+  // Nível 3
+  [
+    { q: "Qual é o primeiro Pokémon da Pokédex nacional?", a: ["Bulbasaur", "Pikachu", "Charmander", "Mewtwo"], c: 0 },
+    { q: "Qual é o tipo do Bulbasaur?", a: ["Planta", "Fogo", "Elétrico", "Gelo"], c: 0 }
+  ],
+  // Nível 4
+  [
+    { q: "Para qual Pokémon o Pikachu evolui?", a: ["Raichu", "Pichu", "Plusle", "Emolga"], c: 0 },
+    { q: "O Caterpie evolui para qual Pokémon?", a: ["Butterfree", "Pidgeot", "Beedrill", "Arcanine"], c: 0 }
+  ],
+  // Nível 5
+  [
+    { q: "Qual é a forma final do Charmander?", a: ["Charizard", "Charmeleon", "Blastoise", "Pidgeot"], c: 0 },
+    { q: "Qual Pokémon consegue se transformar em qualquer outro?", a: ["Ditto", "Mew", "Mewtwo", "Zubat"], c: 0 }
+  ],
+  // Nível 6
+  [
+    { q: "Quem criou o conceito de Pokémon?", a: ["Satoshi Tajiri", "Shigeru Miyamoto", "Junichi Masuda", "Hironobu Sakaguchi"], c: 0 },
+    { q: "Em que ano foram lançados Pokémon Red e Green no Japão?", a: ["1996", "1990", "2002", "1998"], c: 0 }
+  ],
+  // Nível 7
+  [
+    { q: "Qual é o nome do rival do Ash na série?", a: ["Gary", "Brock", "Misty", "Tracey"], c: 0 }
+  ],
+  // Nível 8
+  [
+    { q: "Qual é o nome da região dos primeiros jogos?", a: ["Kanto", "Johto", "Hoenn", "Sinnoh"], c: 0 },
+    { q: "Qual é o nome do professor que distribui os primeiros Pokémon?", a: ["Oak", "Elm", "Birch", "Sakura"], c: 0 }
+  ],
+  // Nível 9
+  [
+    { q: "Qual é o nome da organização vilã clássica da série?", a: ["Team Rocket", "Team Magma", "Team Aqua", "Galactic"], c: 0 },
+    { q: "Qual é o tipo lendário do Articuno?", a: ["Gelo e Voador", "Fogo e Voador", "Elétrico", "Pedra"], c: 0 }
+  ],
+  // Nível 10
+  [
+    { q: "Qual Pokémon lendário é conhecido como o guardião dos mares?", a: ["Lugia", "Mewtwo", "Entei", "Suicune"], c: 0 },
+    { q: "Qual é o nome da cidade onde o Ash começa sua jornada?", a: ["Vila Pallet", "Cidade de Pewter", "Celestic", "Eterna"], c: 0 }
+  ],
+  // Nível 11
+  [
+    { q: "Qual é a evolução final do Treecko?", a: ["Sceptile", "Grovyle", "Swampert", "Torterra"], c: 0 },
+    { q: "Qual é o número de Mewtwo na Pokédex?", a: ["150", "100", "131", "201"], c: 0 }
+  ],
+  // Nível 12
+  [
+    { q: "Qual Pokémon mítico verde viaja pelo tempo?", a: ["Celebi", "Jirachi", "Deoxys", "Manaphy"], c: 0 },
+    { q: "Em qual região se passam Pokémon Diamond e Pearl?", a: ["Sinnoh", "Hoenn", "Unova", "Kalos"], c: 0 }
+  ],
+  // Nível 13
+  [
+    { q: "Qual é o Pokémon de fogo inicial em Pokémon Gold e Silver?", a: ["Cyndaquil", "Torchic", "Mudkip", "Treecko"], c: 0 },
+    { q: "Qual destes Pokémon é do tipo Dragão?", a: ["Dragonite", "Arcanine", "Absol", "Houndoom"], c: 0 }
+  ],
+  // Nível 14
+  [
+    { q: "Qual é a evolução final do Magikarp?", a: ["Gyarados", "Dragonite", "Golisopod", "Milotic"], c: 0 },
+    { q: "Em Pokémon Scarlet e Violet, qual é o nome da região?", a: ["Paldea", "Galar", "Alola", "Johto"], c: 0 }
+  ],
+  // Nível 15
+  [
+    { q: "Qual é a evolução do Eevee do tipo Elétrico?", a: ["Jolteon", "Vaporeon", "Flareon", "Espeon"], c: 0 },
+    { q: "Em que ano estreou o anime de Pokémon no Japão?", a: ["1997", "1995", "2000", "1999"], c: 0 }
+  ]
+];
+
+// Índices, dentro de cada nível do POOL, das perguntas de cada tema
+// (um tema pode ter nível vazio — o sorteio usa o nível mais próximo
+// que tiver perguntas)
+const THEME_IDX = {
+  matematica: [
+    [10,17],
+    [0,45],
+    [5,39],
+    [7,34],
+    [7,43],
+    [35,47],
+    [40,41],
+    [8,43],
+    [7,39],
+    [40,43],
+    [40,44],
+    [31,37],
+    [31,42],
+    [26,30],
+    [31,36]
+  ],
+  historia: [
+    [],
+    [],
+    [13],
+    [22],
+    [35],
+    [27,32],
+    [7,30],
+    [25,26],
+    [19,21],
+    [20,23],
+    [22,30],
+    [5,28],
+    [9,29],
+    [12,23],
+    [21,25]
+  ],
+  gerais: [
+    [29,51],
+    [14,19],
+    [44,46],
+    [15,21],
+    [41,47],
+    [13,31],
+    [0,17],
+    [4,34],
+    [10,30],
+    [28,44],
+    [5,9],
+    [13,30],
+    [1,3],
+    [27,29],
+    [35,39]
+  ]
+};
+
+function themeBank(cat) { return cat === "pokemon" ? POKEMON_POOL : POOL; }
+
+function themeTierKeys(cat, tier) {
+  if (cat === "todos") return POOL[tier].map((_, i) => i);
+  if (cat === "pokemon") return POKEMON_POOL[tier].map((_, i) => i);
+  return (THEME_IDX[cat] && THEME_IDX[cat][tier]) || [];
+}
+
+// Chaves estáveis (id da pergunta) que o nível `tier` pode sortear num tema,
+// com fallback para o nível com perguntas do tema mais próximo
+function themeTierKeysWithFallback(cat, tier) {
+  for (let d = 0; d < 15; d++) {
+    const cand = d === 0 ? [tier] : [tier - d, tier + d];
+    for (const tt of cand) {
+      if (tt < 0 || tt > 14) continue;
+      const keys = themeTierKeys(cat, tt);
+      if (keys.length) return keys.map(i => `${cat}:${tt}:${i}`);
+    }
+  }
+  return [`${cat}:${tier}:0`];
+}
+
+// Total de perguntas distintas que um tema pode apresentar
+function themeTotal(cat) {
+  const s = new Set();
+  for (let t = 0; t < 15; t++) themeTierKeysWithFallback(cat, t).forEach(k => s.add(k));
+  return s.size;
+}
+
+// Progresso por tema: pergunta apresentada vira "respondida" (localStorage).
+// Tema completo = todas as perguntas do tema já foram respondidas.
+const SEEN_KEY = "show-do-milhao-vistas";
+function seenData() {
+  try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch (e) { return {}; }
+}
+function markSeen(cat, key) {
+  if (!cat || cat === "todos") return;
+  const d = seenData();
+  if (!Array.isArray(d[cat])) d[cat] = [];
+  if (!d[cat].includes(key)) {
+    d[cat].push(key);
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(d)); } catch (e) {}
+  }
+}
+function themeDone(cat) {
+  if (cat === "todos") return CATS.slice(1).every(c => themeDone(c.id));
+  return (seenData()[cat] || []).length >= themeTotal(cat);
+}
+
 const fmt = v => "R$ " + v.toLocaleString("pt-BR");
 const $ = s => document.querySelector(s);
 let state;
+let selCat = "todos"; // tema escolhido na tela inicial
 
-function newState() {
+function newState(cat) {
+  cat = cat || "todos";
   return {
+    cat,
+    doneBefore: themeDone(cat), // p/ avisar quando o tema ficar completo no fim
     i: 0,            // índice da pergunta atual (0..15)
     current: 0,      // prêmio acumulado
     skips: 3,
@@ -1017,7 +1247,7 @@ function newState() {
     audience: 1,
     poll: false,
     over: false,
-    questions: buildGame()
+    questions: buildGame(cat)
   };
 }
 
@@ -1029,16 +1259,20 @@ function shuffle(a) {
   return a;
 }
 
-// sorteia uma pergunta embaralhada de um nível do banco de perguntas
-function drawFromTier(tier) {
-  const q = tier[Math.floor(Math.random() * tier.length)];
+// sorteia uma pergunta embaralhada de um nível do banco do tema escolhido
+function drawFromTier(cat, tier) {
+  const bank = themeBank(cat);
+  const keys = themeTierKeysWithFallback(cat, tier);
+  const key = keys[Math.floor(Math.random() * keys.length)];
+  const [, t, i] = key.split(":");
+  const q = bank[+t][+i];
   const order = shuffle([0, 1, 2, 3]);
-  return { q: q.q, a: order.map(i => q.a[i]), c: order.indexOf(q.c) };
+  return { q: q.q, a: order.map(x => q.a[x]), c: order.indexOf(q.c), key };
 }
 
-// sorteia uma pergunta de cada nível de dificuldade
-function buildGame() {
-  return POOL.map(drawFromTier);
+// sorteia uma pergunta de cada nível de dificuldade (do tema escolhido)
+function buildGame(cat) {
+  return POOL.map((_, t) => drawFromTier(cat, t));
 }
 
 function renderLadder() {
@@ -1066,11 +1300,12 @@ function render() {
 
   const n = state.i; // pergunta atual (1..15)
   const Q = state.questions[n - 1];
+  markSeen(state.cat, Q.key);
   const canSkip = true; // pode trocar em qualquer pergunta, inclusive a última
   p.innerHTML = `
     <div id="topbar">
       <div id="prize">${fmt(PRIZES[n-1])}</div>
-      <div id="qcount">Pergunta ${n} de 15</div>
+      <div id="qcount">${catName(state.cat)} · Pergunta ${n} de 15</div>
     </div>
     <div id="question">${Q.q}</div>
     <div id="poll"></div>
@@ -1146,7 +1381,7 @@ function skip() {
   const n = state.i;
   const old = state.questions[n - 1];
   let Q;
-  do { Q = drawFromTier(POOL[n - 1]); } while (Q.q === old.q);
+  do { Q = drawFromTier(state.cat, n - 1); } while (Q.q === old.q);
   state.questions[n - 1] = Q;
   const fb = $("#feedback");
   fb.textContent = "🔄 Outra pergunta pro mesmo prêmio — boa sorte!";
@@ -1195,12 +1430,32 @@ function renderStart(p) {
   p.innerHTML = `
     <div class="center">
       <div class="big">💰🎉</div>
-      <div class="msg">Responda 15 perguntas e ganhe <b style="color:var(--gold)">R$ 1.000.000</b>!</div>
-      <div class="msg">Truques disponíveis: <b>🔄 Trocar pergunta</b> (3x), <b>✂️ 50:50</b> (1x) e <b>👥 Plateia</b> (1x). Errou? Fica com o último valor seguro (R$ 10 mil, R$ 100 mil ou o milhão) — ou pare quando quiser e leve o que já tem!</div>
+      <div class="msg">Bem-vindo ao <b style="color:var(--gold)">Show do Milhão</b>! Escolha um <b style="color:var(--gold)">tema</b>, responda 15 perguntas e ganhe até <b style="color:var(--gold)">R$ 1.000.000</b>!</div>
+      <div class="themes" id="themes"></div>
+      <div class="msg" style="font-size:.85rem">Truques: <b>🔄 Trocar pergunta</b> (3x), <b>✂️ 50:50</b> (1x) e <b>👥 Plateia</b> (1x). Errou? Fica com o último valor seguro — ou pare quando quiser!</div>
       ${best ? `<div class="msg">🏆 Recorde: <b style="color:var(--gold)">${fmt(+best)}</b></div>` : ""}
       <button class="btn" id="btn-start">🎬 COMEÇAR</button>
     </div>`;
-  $("#btn-start").onclick = () => { state = newState(); state.i = 1; render(); };
+  const box = $("#themes");
+  CATS.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "theme-btn" + (c.id === selCat ? " sel" : "");
+    if (c.id === "todos") b.style.gridColumn = "1 / -1";
+    let status;
+    if (c.id === "todos") {
+      status = themeDone("todos")
+        ? `<span class="done-badge">✅ Todos os temas completos!</span>`
+        : `<small>Mistura de todos os temas</small>`;
+    } else {
+      status = themeDone(c.id)
+        ? `<span class="done-badge">✅ Completo!</span>`
+        : `<small>${(seenData()[c.id] || []).length}/${themeTotal(c.id)} perguntas respondidas</small>`;
+    }
+    b.innerHTML = `<span>${c.emoji} ${c.nome}</span>${status}`;
+    b.onclick = () => { selCat = c.id; renderStart(p); };
+    box.appendChild(b);
+  });
+  $("#btn-start").onclick = () => { state = newState(selCat); state.i = 1; render(); };
 }
 
 function renderEnd(p) {
@@ -1215,12 +1470,14 @@ function renderEnd(p) {
     : stopped
       ? "Decisão corajosa: você garantiu o prêmio que acumulou."
       : `Você caiu na pergunta ${state.i}. O valor seguro que ficou foi...`;
+  const justDone = state.cat && state.cat !== "todos" && !state.doneBefore && themeDone(state.cat);
   p.innerHTML = `
     <div class="center">
       <div class="big">${won ? "🎉💰🎉" : stopped ? "🤝" : "😅"}</div>
       <div class="msg">${title}<br>${msg}</div>
       <div class="money-big">${fmt(amount)}</div>
       ${isRec ? `<div class="msg">🏆 <b>Novo recorde pessoal!</b></div>` : ""}
+      ${justDone ? `<div class="msg">🎉 Você respondeu todas as perguntas do tema <b style="color:var(--gold)">${catName(state.cat)}</b> — tema completo!</div>` : ""}
       <div class="msg" style="color:#9d8ac2">Recorde: ${fmt(Math.max(best, amount))}</div>
       <button class="btn" id="btn-again">🔁 JOGAR DE NOVO</button>
     </div>`;
