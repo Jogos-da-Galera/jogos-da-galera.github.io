@@ -189,6 +189,7 @@ const G = {
   time:0, score:0, lives:5, maxLives:5, kills:0, stage:0, barrierHp:12, barrierMaxHp:12,
   owned:[], levels:{}, mix:[],
   bgY:0, shake:0,
+  pow:{inv:0,triple:0,rapid:0},
   introT:0, dropT:0, nextT:0,
   banner:"", bannerSub:"", bannerT:0,
   toast:"", toastT:0,
@@ -557,16 +558,18 @@ function drawPlayer(){
 /* ---------------- TIROS ---------------- */
 function shoot(){
   if(G.state!=="play"||player.fireCd>0) return;
-  player.fireCd=.30;
+  player.fireCd=G.pow.rapid>0?.09:.30;
   const mix=G.mix;
   const lvSum=mix.reduce((a,e)=>a+(G.levels[e]||1),0);
   const speed=430+lvSum*22;
   // UMA bala carregando a mistura inteira — é ela que precisa bater
   // EXATAMENTE na fraqueza do inimigo (ordem não importa).
-  bullets.push({
-    x:player.x, y:player.y-34, vx:0, vy:-speed,
+  const mk=(ox,vx)=>bullets.push({
+    x:player.x+ox, y:player.y-34, vx, vy:-speed,
     els:[...mix], r:6+lvSum,
   });
+  if(G.pow.triple>0){ mk(-16,-60); mk(0,0); mk(16,60); }
+  else mk(0,0);
   sfx.shoot(mix.length);
   for(let i=0;i<5;i++) particles.push({x:player.x,y:player.y-36,vx:(Math.random()-.5)*70,vy:-80-Math.random()*60,life:.25,maxLife:.25,color:mix.length?ELEMENTS[mix[0]].glow:"#fff",size:3,grav:0});
 }
@@ -623,6 +626,7 @@ function updateEnemies(dt){
             if(e.hp<=0){
               enemies.splice(i,1);
               addKill(e.x,e.y);
+              if(Math.random()<0.08) spawnPowerup(RAND_POWERUPS[Math.floor(Math.random()*RAND_POWERUPS.length)],e.x,e.y);
               const pts=(10+e.weak.length*10)*(1+G.stage*.15);
               G.score+=Math.round(pts);
               boom(e.x,e.y,ENEMY_TYPES[e.type].color,18,200);
@@ -765,6 +769,7 @@ function startGame(){
   G.owned=[]; G.levels={}; G.mix=[];
   enemies=[]; bullets=[]; ebullets=[]; particles=[]; pickup=null; boss=null; hearts=[]; powerups=[];
   player.x=W/2; player.inv=1; player.fireCd=0;
+  G.pow.inv=0; G.pow.triple=0; G.pow.rapid=0;
   startStage();
   refreshElemBar();
 }
@@ -799,7 +804,7 @@ function updateWave(dt){
 function updateDrop(dt){
   if(!pickup) return;
   pickup.t+=dt;
-  pickup.y+=60*dt;
+  pickup.y+=130*dt;
   // ímã: perto do jogador, voa até ele
   const dx=player.x-pickup.x, dy=player.y-pickup.y, d=Math.hypot(dx,dy);
   if(d>1 && d<110){ pickup.x+=dx/d*340*dt; pickup.y+=dy/d*340*dt; }
@@ -853,6 +858,14 @@ function collectHeart(){
   }
 }
 /* ---------------- BARREIRA + POWER-UPS ---------------- */
+const POWERUP_TYPES={
+  repair:{icon:"🛡️",color:"#4fc3f7",glow:"rgba(79,195,247,.5)"},
+  inv:{icon:"⭐",color:"#ffd54f",glow:"rgba(255,213,79,.5)"},
+  triple:{icon:"🎯",color:"#ff9800",glow:"rgba(255,152,0,.5)"},
+  rapid:{icon:"⚡",color:"#40c4ff",glow:"rgba(64,196,255,.5)"},
+  bomb:{icon:"💥",color:"#ff5252",glow:"rgba(255,82,82,.5)"},
+};
+const RAND_POWERUPS=["inv","triple","rapid","bomb"];
 function onBarrierHit(){
   if(G.barrierHp<=0){
     spawnPowerup("repair");
@@ -863,9 +876,10 @@ function onBarrierHit(){
     spawnPowerup("repair");
   }
 }
-function spawnPowerup(type){
+function spawnPowerup(type,x,y){
   if(powerups.filter(p=>p.type===type).length>=2) return;
-  powerups.push({x:40+Math.random()*(W-80), y:-20, t:0, type});
+  if(powerups.length>=5) return;
+  powerups.push({x:x==null?40+Math.random()*(W-80):x, y:y==null?-20:y, t:0, type});
 }
 function updatePowerups(dt){
   for(let i=powerups.length-1;i>=0;i--){
@@ -887,6 +901,29 @@ function applyPowerup(type){
       sfx.power(); boom(player.x,player.y-20,"#4fc3f7",18,180);
       showToast("🛡️ Barreira reparada (+5)!");
     }
+  } else if(type==="inv"){
+    G.pow.inv=5;
+    sfx.power(); boom(player.x,player.y-20,"#ffd54f",20,200);
+    showBanner("⭐ INVENÇÍVEL!","5s sem tomar dano!",1.6);
+  } else if(type==="triple"){
+    G.pow.triple=8;
+    sfx.power(); boom(player.x,player.y-20,"#ff9800",20,200);
+    showBanner("🎯 TIRO TRIPLO!","3 balas por 8s!",1.6);
+  } else if(type==="rapid"){
+    G.pow.rapid=8;
+    sfx.power(); boom(player.x,player.y-20,"#40c4ff",20,200);
+    showBanner("⚡ TIRO RÁPIDO!","Cadência máxima por 8s!",1.6);
+  } else if(type==="bomb"){
+    let n=0;
+    for(let i=enemies.length-1;i>=0;i--){
+      const e=enemies[i];
+      G.score+=Math.round((10+e.weak.length*10)*(1+G.stage*.15));
+      addKill(e.x,e.y);
+      boom(e.x,e.y,ENEMY_TYPES[e.type].color,16,180);
+      enemies.splice(i,1); n++;
+    }
+    sfx.explode(true); G.shake=12;
+    showBanner("💥 BOOM!", n?("Horda inteira: "+n+" monstros evaporados!"):"Nenhum monstro na tela...",1.8);
   }
 }
 function drawBarrier(){
@@ -919,7 +956,7 @@ function nextStage(){
   startStage();
 }
 function hurtPlayer(){
-  if(player.inv>0) return;
+  if(player.inv>0||G.pow.inv>0) return;
   G.lives--; player.inv=2;
   G.shake=7; sfx.hurt();
   boom(player.x,player.y,"#ff5252",20,220);
@@ -977,6 +1014,7 @@ function update(dt){
   G.bgY+=cfg.bg*dt*0.4;
   player.inv=Math.max(0,player.inv-dt);
   player.fireCd=Math.max(0,player.fireCd-dt);
+  for(const k in G.pow) G.pow[k]=Math.max(0,G.pow[k]-dt);
 
   // mover jogador (teclado)
   let mv=0;
@@ -1139,14 +1177,18 @@ function render(){
     ctx.restore();
   });
 
-  // power-ups (reparo de barreira)
+  // power-ups
   powerups.forEach(p=>{
+    const info=POWERUP_TYPES[p.type];
+    const r=15+Math.sin(p.t*6)*3;
     ctx.save();
     ctx.globalAlpha=.9;
-    ctx.fillStyle="rgba(79,195,247,.5)";
-    ctx.beginPath(); ctx.arc(p.x,p.y,15+Math.sin(p.t*6)*3,0,7); ctx.fill();
-    ctx.font="22px serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
-    ctx.fillText("🛡️",p.x,p.y);
+    ctx.fillStyle=info.glow;
+    ctx.beginPath(); ctx.arc(p.x,p.y,r,0,7); ctx.fill();
+    ctx.strokeStyle=info.color; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(p.x,p.y,r,0,7); ctx.stroke();
+    ctx.font="20px serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(info.icon,p.x,p.y);
     ctx.restore();
   });
 
@@ -1185,6 +1227,15 @@ function render(){
   });
 
   drawPlayer();
+  if(G.pow.inv>0){
+    ctx.save();
+    ctx.globalAlpha=.35+Math.sin(G.time*10)*.15;
+    ctx.strokeStyle="#ffd54f"; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.arc(player.x,player.y-6,46,0,7); ctx.stroke();
+    ctx.globalAlpha=.12; ctx.fillStyle="#ffd54f";
+    ctx.beginPath(); ctx.arc(player.x,player.y-6,46,0,7); ctx.fill();
+    ctx.restore();
+  }
 
   // partículas
   particles.forEach(p=>{
@@ -1254,6 +1305,17 @@ function drawHUD(){
   let heartsStr="";
   for(let i=0;i<G.maxLives;i++) heartsStr+=i<G.lives?"❤️":"🖤";
   ctx.fillText(heartsStr,W-10,11);
+  // power-ups ativos (contagem regressiva)
+  let cxx=10;
+  for(const k of ["inv","triple","rapid"]){
+    const t=G.pow[k];
+    if(t<=0) continue;
+    const info=POWERUP_TYPES[k];
+    ctx.fillStyle="rgba(0,0,0,.45)"; rr(cxx-2,25,64,15,7); ctx.fill();
+    ctx.fillStyle=info.color; ctx.font="bold 12px system-ui"; ctx.textAlign="left";
+    ctx.fillText(info.icon+" "+Math.ceil(t)+"s",cxx,33);
+    cxx+=70;
+  }
   // mistura atual (embaixo, discreto)
   if(G.mix.length){
     ctx.textAlign="left"; ctx.font="14px serif";
@@ -1307,11 +1369,12 @@ function drawMenu(){
     "👀 Cada monstro mostra QUAIS elementos o matam.",
     "🧪 Monte a mistura exata (até 3) e atire!",
     "👑 Chefes dão elementos pro seu canhão.",
-    "🛡️ Defenda a BARREIRA no fundo — eles a destroem!",
-    "🛠️ Colete o power-up 🛡️ para reparar a barreira.",
-    "🌊 12 fases: floresta, praia, cidade, fábrica...",
+    "🛡️ Defenda a BARREIRA — o 🛡️ a repara!",
+    "✨ Abates soltam: ⭐ invencível · 🎯 triplo ·",
+    "   ⚡ tiro rápido · 💥 mata toda a horda!",
+    "🌊 12 fases: floresta, praia, cidade...",
   ];
-  rules.forEach((r,i)=> ctx.fillText(r,W/2,425+i*26));
+  rules.forEach((r,i)=> ctx.fillText(r,W/2,425+i*24));
 
   ctx.fillStyle="#ffd54f"; ctx.font="bold 18px system-ui";
   ctx.globalAlpha=.6+Math.sin(G.time*4)*.4;
