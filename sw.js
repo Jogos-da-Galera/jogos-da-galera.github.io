@@ -34,6 +34,10 @@ async function listGameAssets() {
     return jogos.flatMap((j) => [
       `jogos/${j.id}/index.html`,
       `jogos/${j.id}/imagem.svg`,
+      // Recursos extras de jogos que os carregam via fetch (ex.:
+      // dados.json do Show do Milhão). 404 em outros jogos é
+      // ignorado no install (só entra no cache se o status for 200).
+      `jogos/${j.id}/dados.json`,
     ]);
   } catch (err) {
     return [];
