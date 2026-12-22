@@ -38,37 +38,31 @@
       gap: 16px;
       align-items: flex-start;
     }
-    /* Seletor de variações (padrão Quebra-Brasil / Flappy Varia) */
-    #variants {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
+    /* Temas (padrão Sapinho Varia: pílulas trocáveis a qualquer momento) */
+    #themes {
+      display: flex;
       gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
       width: min(640px, 100%);
     }
-    .var-btn {
-      border: 2px solid var(--border);
-      border-radius: 12px;
-      background: var(--panel);
-      color: #f5f0ff;
-      padding: 8px 6px;
+    .theme-btn {
+      background: #241040;
+      border: 2px solid #4c2a7e;
+      color: #cbb8e8;
+      font: inherit;
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 8px 12px;
+      border-radius: 999px;
       cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      font-family: inherit;
-      text-align: center;
     }
-    .var-btn .var-emoji { font-size: 1.4rem; line-height: 1; }
-    .var-btn .var-name { font-weight: 800; font-size: 0.95rem; }
-    .var-btn .var-tag { font-size: 0.68rem; color: #b9a8d9; line-height: 1.2; }
-    .var-btn .var-meta { font-size: 0.68rem; color: #d9cdf0; }
-    .var-btn .var-meta b { color: var(--accent); }
-    .var-btn:hover { border-color: var(--accent); }
-    .var-btn.sel {
+    .theme-btn:hover { border-color: var(--primary); }
+    .theme-btn.sel {
+      background: linear-gradient(135deg, #7c3aed, #c026d3);
+      color: #fff;
       border-color: var(--accent);
-      box-shadow: 0 0 12px rgba(232, 121, 249, 0.45);
-      background: rgba(168, 85, 247, 0.25);
+      box-shadow: 0 0 14px rgba(232, 121, 249, 0.5);
     }
     #boardWrap {
       position: relative;
@@ -150,12 +144,6 @@
     #btn-rotate{ grid-column: 4; grid-row: 2; }
     #btn-drop  { grid-column: 2 / span 2; grid-row: 1; }
     @media (max-width: 640px) {
-      #variants { grid-template-columns: repeat(2, 1fr); gap: 6px; }
-      .var-btn { padding: 6px 4px; }
-      .var-btn .var-emoji { font-size: 1.15rem; }
-      .var-btn .var-name { font-size: 0.85rem; }
-      .var-btn .var-tag { font-size: 0.62rem; }
-      .var-btn .var-meta { font-size: 0.62rem; }
       body { gap: 8px; padding: 10px; }
       h1 { font-size: 1.05rem; }
       #layout { flex-direction: column; align-items: center; gap: 8px; width: 100%; }
@@ -188,7 +176,7 @@
 </head>
 <body>
   <h1 id="title">🧱 Tetris</h1>
-  <div id="variants" aria-label="Variações do Tetris"></div>
+  <div id="themes" aria-label="Temas do Tetris"></div>
   <div id="layout">
     <div id="boardWrap">
       <canvas id="game" width="300" height="600"></canvas>
@@ -213,7 +201,7 @@
       </div>
     </div>
   </div>
-  <p id="hint">← → mover · ↓ descer · ↑ rotacionar · espaço queda rápida · P pausar · R reiniciar</p>
+  <p id="hint">← → mover · ↓ descer · ↑ rotacionar · espaço queda rápida · P pausar · R reiniciar · T trocar de tema</p>
   <div id="pad">
     <button id="btn-drop">⬇⬇</button>
     <button id="btn-left">←</button>
@@ -247,57 +235,56 @@
     // Pontuação clássica: 40 / 100 / 300 / 1200 × (nível)
     const LINE_POINTS = [0, 40, 100, 300, 1200];
 
-    // ---------- Variações ----------
-    // Cada variação muda a MECÂNICA (não só a cor): velocidade, sorteio das
-    // peças (7-bag ou puro acaso), fantasma, espelhamento e multiplicador.
-    // Padrão inspirado no Quebra-Brasil (cards) e no Flappy/Sapinho Varia
-    // (recorde separado por variação).
-    const VARIANTS = [
-      { id: "classico", emoji: "🧱", nome: "Clássico",
-        tag: "O original, com 7-bag", speedMul: 1, pointsMul: 1,
-        bag: true, ghost: true, mirror: false, linesPerLevel: 10,
-        primary: "#a855f7", accent: "#e879f9" },
-      { id: "turbo", emoji: "⚡", nome: "Turbo",
-        tag: "Peças rápidas, pontos ×2", speedMul: 0.6, pointsMul: 2,
-        bag: true, ghost: true, mirror: false, linesPerLevel: 8,
-        primary: "#eab308", accent: "#facc15" },
-      { id: "caos", emoji: "🎲", nome: "Caos",
-        tag: "Sem bag, sem fantasma, ×1,5", speedMul: 0.85, pointsMul: 1.5,
-        bag: false, ghost: false, mirror: false, linesPerLevel: 10,
-        primary: "#ef4444", accent: "#f87171" },
-      { id: "espelhado", emoji: "🪞", nome: "Espelhado",
-        tag: "Controles e tabuleiro invertidos", speedMul: 1, pointsMul: 1,
-        bag: true, ghost: true, mirror: true, linesPerLevel: 10,
-        primary: "#0ea5e9", accent: "#38bdf8" },
+    // Só o Clássico: 7-bag (cada ciclo entrega as 7 peças uma vez),
+    // fantasma, velocidade e pontuação clássicas.
+    let bag = []; // peças restantes do 7-bag atual
+
+    // ---------- Temas ----------
+    // Dimensão visual: trocar de tema não reinicia a partida — os blocos
+    // já fixos mudam de emoji na hora, como no Sapinho Varia
+    // (personagem/perigos/fundo) e no Samba da Fruta (conjunto de frutas
+    // por tema). Cada tema mapeia as 7 peças para um símbolo e define
+    // fundo + decoração do tabuleiro.
+    const THEMES = [
+      { id: "classico", emoji: "🧱", nome: "Clássico", style: "color",
+        bg: ["#1a0f33", "#140a26"], grid: "rgba(168, 85, 247, 0.1)", deco: "none",
+        blocks: null },
+      { id: "frutas", emoji: "🍉", nome: "Frutas Tropicais", style: "emoji",
+        bg: ["#14532d", "#052e16"], grid: "rgba(74, 222, 128, 0.12)", deco: "leaves",
+        blocks: { I: "🍉", O: "🍍", T: "🍌", S: "🍇", Z: "🍓", J: "🍊", L: "🍋" } },
+      { id: "espaco", emoji: "🚀", nome: "Espaço", style: "emoji",
+        bg: ["#0b1026", "#020617"], grid: "rgba(56, 189, 248, 0.12)", deco: "stars",
+        blocks: { I: "🪐", O: "🌕", T: "👽", S: "⭐", Z: "☄️", J: "🚀", L: "🛸" } },
+      { id: "praia", emoji: "🏖️", nome: "Praia", style: "emoji",
+        bg: ["#0c4a6e", "#082f49"], grid: "rgba(253, 224, 71, 0.12)", deco: "waves",
+        blocks: { I: "🌊", O: "☀️", T: "🏖️", S: "🥥", Z: "🐚", J: "🪸", L: "🐠" } },
     ];
-    let currentVariant = VARIANTS[0];
-    let bag = []; // peças restantes do 7-bag atual (só em variações com bag)
+    let currentTheme = THEMES[0];
+    try {
+      const saved = THEMES.find((t) => t.id === localStorage.getItem("tetris-theme"));
+      if (saved) currentTheme = saved;
+    } catch (e) {}
 
-    // Velocidade (ms por linha) por nível, ajustada pela variação
+    // Velocidade (ms por linha) por nível, clássica
     function dropInterval(level) {
-      return Math.max(60, (800 - (level - 1) * 65) * currentVariant.speedMul);
+      return Math.max(80, 800 - (level - 1) * 65);
     }
 
-    // Recorde por variação: { "classico": 1234, "turbo": 5678, ... }
-    const HIGHS_KEY = "tetris-highs";
-    let highs = {};
-    try { highs = JSON.parse(localStorage.getItem(HIGHS_KEY) || "{}"); } catch (e) {}
-    // Migra o recorde único antigo ("tetris-high") para a variação Clássica
-    if (!highs.classico) {
-      const legacy = Number(localStorage.getItem("tetris-high") || 0);
-      if (legacy) highs.classico = legacy;
-    }
-    function saveHighs() {
-      try { localStorage.setItem(HIGHS_KEY, JSON.stringify(highs)); } catch (e) {}
+    // Recorde único ("tetris-high"). Migra o recorde do Clássico salvo
+    // pelo formato antigo de variações ("tetris-highs"), se houver.
+    const HIGH_KEY = "tetris-high";
+    let highScore = Number(localStorage.getItem(HIGH_KEY) || 0);
+    if (!highScore) {
+      try {
+        highScore = JSON.parse(localStorage.getItem("tetris-highs") || "{}").classico || 0;
+      } catch (e) {}
     }
     let grid, piece, nextPiece;
     let score, level, lines, dropTimer, lastTime;
     let paused = false, over = false, started = false;
     let clearAnim = null; // { rows: [y...], t, dur }
     let popups = [];      // { text, pts, t, dur }
-    let runToken = 0;     // invalida loops antigos ao trocar de variação
-
-    function highFor() { return highs[currentVariant.id] || 0; }
+    let runToken = 0;     // invalida loops antigos ao reiniciar
 
     function emptyGrid() {
       return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -353,10 +340,6 @@
     }
 
     function move(dx) {
-      // Espelhado: setas/botões trocam de lado (o tabuleiro também é
-      // desenhado espelhado, então a peça continua indo para o lado
-      // pressionado na tela)
-      if (currentVariant.mirror) dx = -dx;
       if (!collides(piece, null, dx, 0)) piece.x += dx;
     }
 
@@ -389,7 +372,7 @@
           gameOver();
           return;
         }
-        grid[y][x] = { color: piece.color, dark: piece.dark };
+        grid[y][x] = { name: piece.name, color: piece.color, dark: piece.dark };
       }
       const fullRows = [];
       for (let y = 0; y < ROWS; y++) {
@@ -420,10 +403,10 @@
         grid.splice(y, 1);
         grid.unshift(Array(COLS).fill(null));
       }
-      const pts = Math.round(LINE_POINTS[n] * level * currentVariant.pointsMul);
+      const pts = LINE_POINTS[n] * level;
       score += pts;
       lines += n;
-      level = Math.floor(lines / currentVariant.linesPerLevel) + 1;
+      level = Math.floor(lines / 10) + 1;
       popups.push({ text: CLEAR_NAMES[n], pts, t: 0, dur: 900 });
       clearAnim = null;
       spawnNext();
@@ -439,39 +422,29 @@
     }
 
     function randomPiece() {
-      // 7-bag: cada ciclo entrega as 7 peças uma vez (Clássico/Turbo/
-      // Espelhado). Caos: sorteio puro, pode repetir a mesma peça várias
-      // vezes seguidas.
-      if (currentVariant.bag) {
-        if (!bag.length) bag = shuffledBag();
-        return bag.pop();
-      }
-      return PIECE_NAMES[Math.floor(Math.random() * PIECE_NAMES.length)];
+      // 7-bag: cada ciclo entrega as 7 peças exatamente uma vez
+      if (!bag.length) bag = shuffledBag();
+      return bag.pop();
     }
 
-    function applyVariantTheme() {
-      document.documentElement.style.setProperty("--primary", currentVariant.primary);
-      document.documentElement.style.setProperty("--accent", currentVariant.accent);
-      document.getElementById("title").textContent =
-        currentVariant.emoji + " Tetris — " + currentVariant.nome;
-    }
-
-    function updateVariantUI() {
-      document.querySelectorAll(".var-btn").forEach((b) => {
-        const v = VARIANTS[+b.dataset.v];
-        b.classList.toggle("sel", v.id === currentVariant.id);
-        const bestEl = b.querySelector(".var-best");
-        if (bestEl) bestEl.textContent = highs[v.id] || 0;
+    function updateThemeUI() {
+      document.querySelectorAll(".theme-btn").forEach((b) => {
+        b.classList.toggle("sel", THEMES[+b.dataset.t].id === currentTheme.id);
       });
     }
 
-    function reset(variantId) {
-      if (variantId) {
-        const v = VARIANTS.find((x) => x.id === variantId);
-        if (v) currentVariant = v;
-      }
-      applyVariantTheme();
-      updateVariantUI();
+    // Troca só o visual (blocos/fundo) — a partida continua do jeito que está
+    function setTheme(themeId) {
+      const t = THEMES.find((x) => x.id === themeId);
+      if (!t) return;
+      currentTheme = t;
+      try { localStorage.setItem("tetris-theme", t.id); } catch (e) {}
+      updateThemeUI();
+      if (nextPiece) drawNext();
+      draw();
+    }
+
+    function reset() {
       bag = [];
       grid = emptyGrid();
       score = 0; level = 1; lines = 0;
@@ -488,15 +461,13 @@
 
     function gameOver() {
       over = true;
-      if (score > highFor()) {
-        highs[currentVariant.id] = score;
-        saveHighs();
-        updateVariantUI();
+      if (score > highScore) {
+        highScore = score;
+        try { localStorage.setItem(HIGH_KEY, highScore); } catch (e) {}
       }
       updateHud();
       overlayTitle.textContent = "🏁 Fim de jogo!";
-      overlayText.textContent =
-        currentVariant.emoji + " " + currentVariant.nome + " — Pontuação: " + score;
+      overlayText.textContent = "Pontuação: " + score;
       overlay.classList.add("show");
     }
 
@@ -516,17 +487,40 @@
 
     function updateHud() {
       document.getElementById("score").textContent = score;
-      document.getElementById("high").textContent = highFor();
+      document.getElementById("high").textContent = highScore;
       document.getElementById("level").textContent = level;
       document.getElementById("lines").textContent = lines;
     }
 
-    function drawCell(c, x, y, color, dark, ghost = false) {
+    function rr(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    }
+
+    function drawCell(c, x, y, color, dark, ghost = false, name = null) {
       const px = x * CELL, py = y * CELL;
       if (ghost) {
         c.strokeStyle = "rgba(255,255,255,0.35)";
         c.lineWidth = 2;
         c.strokeRect(px + 2.5, py + 2.5, CELL - 5, CELL - 5);
+        return;
+      }
+      // Tema com emojis: fundo arredondado na cor da peça + símbolo
+      if (currentTheme.style === "emoji" && name && currentTheme.blocks[name]) {
+        c.globalAlpha = 0.85;
+        c.fillStyle = dark;
+        rr(c, px + 1, py + 1, CELL - 2, CELL - 2, 6);
+        c.fill();
+        c.globalAlpha = 1;
+        c.font = "20px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText(currentTheme.blocks[name], px + CELL / 2, py + CELL / 2 + 1);
         return;
       }
       const grad = c.createLinearGradient(px, py, px + CELL, py + CELL);
@@ -542,23 +536,64 @@
       c.strokeRect(px + 1.5, py + 1.5, CELL - 3, CELL - 3);
     }
 
+    // Pseudo-aleatório determinístico (a decoração não pisca a cada frame)
+    function hashRnd(seed) {
+      const x = Math.sin(seed * 127.1) * 43758.5453;
+      return x - Math.floor(x);
+    }
+
+    function drawDeco() {
+      const W = canvas.width, H = canvas.height;
+      if (currentTheme.deco === "stars") {
+        for (let i = 0; i < 42; i++) {
+          const a = 0.35 + 0.35 * Math.sin(performance.now() / 600 + i);
+          ctx.globalAlpha = Math.max(0.15, a);
+          ctx.fillStyle = "#e0f2fe";
+          ctx.beginPath();
+          ctx.arc(hashRnd(i) * W, hashRnd(i + 100) * H, 1 + hashRnd(i + 200) * 1.2, 0, 7);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      } else if (currentTheme.deco === "leaves") {
+        ctx.fillStyle = "rgba(74, 222, 128, 0.14)";
+        for (let i = 0; i < 14; i++) {
+          ctx.beginPath();
+          ctx.ellipse(hashRnd(i) * W, hashRnd(i + 100) * H, 14, 7, hashRnd(i + 200) * 3, 0, 7);
+          ctx.fill();
+        }
+      } else if (currentTheme.deco === "waves") {
+        ctx.strokeStyle = "rgba(125, 211, 252, 0.18)";
+        ctx.lineWidth = 2;
+        for (let row = 0; row < 5; row++) {
+          const y = 60 + row * 120;
+          ctx.beginPath();
+          for (let x = 0; x <= W; x += 20) {
+            const yy = y + Math.sin(x / 40 + row) * 5;
+            x === 0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy);
+          }
+          ctx.stroke();
+        }
+      }
+    }
+
     function draw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // fundo do tema
+      const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      bg.addColorStop(0, currentTheme.bg[0]);
+      bg.addColorStop(1, currentTheme.bg[1]);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.save();
-      // Espelhado: desenha o tabuleiro virado na horizontal (o input já
-      // inverte em move(), então o que aparece é o espelho fiel)
-      if (currentVariant.mirror) {
-        ctx.translate(canvas.width, 0);
-        ctx.scale(-1, 1);
-      }
       // tremida da tela durante a limpeza
       if (clearAnim) {
         const k = 1 - clearAnim.t / clearAnim.dur;
         const m = clearAnim.rows.length * 1.4 * k;
         ctx.translate((Math.random() * 2 - 1) * m, (Math.random() * 2 - 1) * m);
       }
+      drawDeco();
       // grade
-      ctx.strokeStyle = "rgba(168, 85, 247, 0.1)";
+      ctx.strokeStyle = currentTheme.grid;
       ctx.lineWidth = 1;
       for (let x = 1; x < COLS; x++) {
         ctx.beginPath();
@@ -576,20 +611,18 @@
       for (let y = 0; y < ROWS; y++) {
         for (let x = 0; x < COLS; x++) {
           const cell = grid[y][x];
-          if (cell) drawCell(ctx, x, y, cell.color, cell.dark);
+          if (cell) drawCell(ctx, x, y, cell.color, cell.dark, false, cell.name);
         }
       }
       if (!over && started) {
-        // fantasma (Caos não tem)
-        if (currentVariant.ghost) {
-          const gy = ghostY();
-          for (const [cx, cy] of piece.cells) {
-            if (gy + cy >= 0) drawCell(ctx, piece.x + cx, gy + cy, "", "", true);
-          }
+        // fantasma
+        const gy = ghostY();
+        for (const [cx, cy] of piece.cells) {
+          if (gy + cy >= 0) drawCell(ctx, piece.x + cx, gy + cy, "", "", true);
         }
         // peça atual
         for (const [cx, cy] of piece.cells) {
-          if (piece.y + cy >= 0) drawCell(ctx, piece.x + cx, piece.y + cy, piece.color, piece.dark);
+          if (piece.y + cy >= 0) drawCell(ctx, piece.x + cx, piece.y + cy, piece.color, piece.dark, false, piece.name);
         }
       }
       // flash nas linhas que estão sendo limpas
@@ -631,6 +664,18 @@
       const ox = (nextCanvas.width - w) / 2, oy = (nextCanvas.height - h) / 2;
       for (const [x, y] of shape.cells) {
         const px = ox + (x - minX) * s, py = oy + (y - minY) * s;
+        if (currentTheme.style === "emoji" && currentTheme.blocks[nextPiece]) {
+          nctx.globalAlpha = 0.85;
+          nctx.fillStyle = shape.dark;
+          rr(nctx, px + 1, py + 1, s - 2, s - 2, 4);
+          nctx.fill();
+          nctx.globalAlpha = 1;
+          nctx.font = "14px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
+          nctx.textAlign = "center";
+          nctx.textBaseline = "middle";
+          nctx.fillText(currentTheme.blocks[nextPiece], px + s / 2, py + s / 2 + 1);
+          continue;
+        }
         const grad = nctx.createLinearGradient(px, py, px + s, py + s);
         grad.addColorStop(0, shape.color);
         grad.addColorStop(1, shape.dark);
@@ -672,9 +717,13 @@
       const key = e.key;
       if (["ArrowLeft","ArrowRight","ArrowDown","ArrowUp"," ","Spacebar"].includes(key) || key.startsWith("Arrow")) e.preventDefault();
       if (key === "p" || key === "P") { togglePause(); return; }
-      if (key === "r" || key === "R") { reset(currentVariant.id); return; }
-      // 1-4: troca de variação (reinicia a partida nela)
-      if (["1", "2", "3", "4"].includes(key)) { reset(VARIANTS[+key - 1].id); return; }
+      if (key === "r" || key === "R") { reset(); return; }
+      // T: cicla o tema (visual, sem reiniciar a partida)
+      if (key === "t" || key === "T") {
+        const i = (THEMES.indexOf(currentTheme) + 1) % THEMES.length;
+        setTheme(THEMES[i].id);
+        return;
+      }
       if (over || paused || !started) {
         if ((key === " " || key === "Enter") && over) reset();
         return;
@@ -710,29 +759,23 @@
     bindBtn("btn-rotate", () => tryRotate());
     bindBtn("btn-drop", () => hardDrop());
 
-    // Botões de variação (gerados a partir de VARIANTS)
-    const variantsEl = document.getElementById("variants");
-    VARIANTS.forEach((v, i) => {
+    // Botões de tema (gerados a partir de THEMES, padrão Sapinho Varia)
+    const themesEl = document.getElementById("themes");
+    THEMES.forEach((t, i) => {
       const b = document.createElement("button");
-      b.className = "var-btn";
-      b.dataset.v = i;
-      b.innerHTML =
-        '<span class="var-emoji">' + v.emoji + '</span>' +
-        '<span class="var-name">' + v.nome + '</span>' +
-        '<span class="var-tag">' + v.tag + '</span>' +
-        '<span class="var-meta">pontos ×' + v.pointsMul +
-        ' · recorde <b class="var-best">' + (highs[v.id] || 0) + '</b></span>';
-      b.addEventListener("click", () => reset(v.id));
-      variantsEl.appendChild(b);
+      b.className = "theme-btn";
+      b.dataset.t = i;
+      b.textContent = t.emoji + " " + t.nome;
+      b.addEventListener("click", () => setTheme(t.id));
+      themesEl.appendChild(b);
     });
-    applyVariantTheme();
-    updateVariantUI();
+    updateThemeUI();
 
-    // Estado inicial: escolher uma variação começa a partida
+    // Estado inicial: R ou um botão de controle começa a partida
     grid = emptyGrid();
     draw();
     overlayTitle.textContent = "🧱 Tetris";
-    overlayText.textContent = "Escolha uma variação acima (ou pressione 1–4) para jogar!";
+    overlayText.textContent = "Pressione R ou toque em um botão para começar";
     overlay.classList.add("show");
   </script>
 </body>

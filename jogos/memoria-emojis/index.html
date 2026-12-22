@@ -26,7 +26,6 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     min-height: 100vh;
     padding: 16px;
     user-select: none;
@@ -43,32 +42,70 @@
 
   .sub { color: #b8a8e8; font-size: 0.95rem; margin-bottom: 14px; text-align: center; }
 
-  /* ---- Placar ---- */
-  .placar {
+  /* ---- Controles: modo, dificuldade e tema ---- */
+  .controles {
     display: flex;
+    flex-direction: column;
+    align-items: center;
     gap: 10px;
     margin-bottom: 14px;
+    width: 100%;
   }
 
-  .placar .caixa {
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(167, 139, 250, 0.35);
-    border-radius: 12px;
-    padding: 8px 16px;
-    text-align: center;
-    min-width: 76px;
+  .grupo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
   }
 
-  .placar .rotulo { font-size: 0.7rem; color: #b8a8e8; text-transform: uppercase; letter-spacing: 1px; }
-  .placar .valor { font-size: 1.2rem; font-weight: 700; color: var(--roxo-claro); }
+  .grupo-label {
+    font-size: 0.72rem;
+    color: #b8a8e8;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    font-weight: 700;
+  }
 
-  /* ---- Seletor de tema ---- */
+  .chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .chip {
+    font: inherit;
+    background: rgba(255, 255, 255, 0.05);
+    border: 2px solid rgba(167, 139, 250, 0.3);
+    color: #b8a8e8;
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .chip small { display: block; font-weight: 400; font-size: 0.66rem; color: #b8a8e8; }
+
+  .chip:hover { color: var(--texto); border-color: var(--roxo-claro); }
+
+  .chip.ativo {
+    color: #fff;
+    background: linear-gradient(135deg, var(--roxo), #5b21b6);
+    border-color: var(--roxo-claro);
+    box-shadow: 0 0 14px rgba(124, 58, 237, 0.55);
+  }
+
+  .chip.ativo small { color: #e9d5ff; }
+
+  /* ---- Temas ---- */
   .temas {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
-    margin-bottom: 14px;
   }
 
   .tema {
@@ -92,6 +129,64 @@
     border-color: var(--roxo-claro);
   }
 
+  /* ---- Placar ---- */
+  .placar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .placar .caixa {
+    background: rgba(255, 255, 255, 0.06);
+    border: 2px solid rgba(167, 139, 250, 0.35);
+    border-radius: 12px;
+    padding: 8px 16px;
+    text-align: center;
+    min-width: 96px;
+    transition: border-color 0.25s, background 0.25s, box-shadow 0.25s;
+  }
+
+  .placar .rotulo { font-size: 0.7rem; color: #b8a8e8; text-transform: uppercase; letter-spacing: 1px; }
+  .placar .valor { font-size: 1.2rem; font-weight: 700; color: var(--roxo-claro); }
+
+  /* jogador da vez no modo 2 jogadores (como no damas) */
+  .placar .caixa.ativo {
+    border-color: #facc15;
+    background: rgba(250, 204, 21, 0.12);
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.35);
+  }
+  .placar .caixa.ativo .valor { color: #ffd84d; }
+
+  .sessao {
+    color: #b8a8e8;
+    font-size: 0.85rem;
+    margin-bottom: 12px;
+    text-align: center;
+  }
+  .sessao b { color: var(--texto); }
+
+  /* ---- Status (vez do jogador) ---- */
+  .status {
+    margin-bottom: 14px;
+    font-size: 1rem;
+    font-weight: 700;
+    min-height: 1.5em;
+    text-align: center;
+    max-width: min(92vw, 480px);
+    padding: 8px 16px;
+    border-radius: 12px;
+    border: 2px solid rgba(167, 139, 250, 0.25);
+    background: rgba(255, 255, 255, 0.05);
+    transition: background 0.25s, border-color 0.25s, color 0.25s;
+  }
+  .status.aviso {
+    color: #ffd8a8;
+    background: rgba(255, 122, 61, 0.16);
+    border-color: rgba(255, 122, 61, 0.7);
+  }
+
   /* ---- Tabuleiro ---- */
   #tabuleiro {
     display: grid;
@@ -99,6 +194,12 @@
     gap: 10px;
     width: min(92vw, 420px);
     perspective: 900px;
+  }
+
+  #tabuleiro.cols-6 {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+    width: min(94vw, 540px);
   }
 
   .carta {
@@ -137,6 +238,10 @@
     transform: rotateY(180deg);
   }
 
+  #tabuleiro.cols-6 .carta .frente {
+    font-size: clamp(1.3rem, 5.5vw, 2rem);
+  }
+
   .carta.pareada .frente {
     border-color: var(--verde);
     background: linear-gradient(135deg, rgba(52, 211, 153, 0.25) 0%, #1d0f3f 100%);
@@ -167,6 +272,12 @@
   .btn:hover { filter: brightness(1.15); }
   .btn:active { transform: scale(0.96); }
 
+  .btn.ghost {
+    background: transparent;
+    border: 2px solid var(--roxo);
+    color: var(--roxo-claro);
+  }
+
   /* ---- Overlay de vitória ---- */
   #overlay {
     position: fixed;
@@ -176,6 +287,7 @@
     align-items: center;
     justify-content: center;
     z-index: 10;
+    padding: 16px;
   }
 
   #overlay.mostra { display: flex; }
@@ -187,6 +299,7 @@
     padding: 32px 40px;
     text-align: center;
     animation: surgir 0.4s ease;
+    max-width: min(92vw, 440px);
   }
 
   @keyframes surgir {
@@ -198,16 +311,40 @@
   #overlay h2 { margin: 8px 0 4px; color: var(--roxo-claro); }
   #overlay p { color: #b8a8e8; margin-bottom: 6px; }
   #overlay .recorde { color: var(--verde); font-weight: 700; margin-bottom: 14px; }
+
+  #overlay .botoes {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
 
 <h1>🧠 Memória de Emojis</h1>
-<p class="sub">Vire dois cartões e encontre os 8 pares!</p>
+<p class="sub" id="sub">Vire dois cartões e encontre os pares!</p>
 
-<div class="temas" id="temas"></div>
+<div class="controles">
+  <div class="grupo">
+    <span class="grupo-label">🎮 Modo</span>
+    <div class="chips" id="modos"></div>
+  </div>
+  <div class="grupo">
+    <span class="grupo-label">🎚️ Dificuldade</span>
+    <div class="chips" id="dificuldades"></div>
+  </div>
+  <div class="grupo">
+    <span class="grupo-label">🃏 Tema</span>
+    <div class="temas" id="temas"></div>
+  </div>
+</div>
 
-<div class="placar">
+<!-- Placar solo -->
+<div class="placar" id="placar-solo">
   <div class="caixa">
     <div class="rotulo">Pares</div>
     <div class="valor" id="pares">0/8</div>
@@ -222,6 +359,26 @@
   </div>
 </div>
 
+<!-- Placar 2 jogadores -->
+<div class="placar hidden" id="placar-duelo">
+  <div class="caixa" id="caixa-j1">
+    <div class="rotulo">🔵 Jogador 1</div>
+    <div class="valor" id="pares-j1">0/8</div>
+  </div>
+  <div class="caixa" id="caixa-j2">
+    <div class="rotulo">🟠 Jogador 2</div>
+    <div class="valor" id="pares-j2">0/8</div>
+  </div>
+  <div class="caixa">
+    <div class="rotulo">Tentativas</div>
+    <div class="valor" id="tentativas-duelo">0</div>
+  </div>
+</div>
+
+<p class="sessao hidden" id="vitorias-sessao"></p>
+
+<div class="status hidden" id="status"></div>
+
 <div id="tabuleiro"></div>
 
 <div class="acoes">
@@ -230,69 +387,162 @@
 
 <div id="overlay">
   <div class="card">
-    <div class="trofeu">🏆</div>
-    <h2>Você encontrou todos!</h2>
+    <div class="trofeu" id="trofeu">🏆</div>
+    <h2 id="titulo-overlay">Você encontrou todos!</h2>
     <p id="resultado"></p>
     <p class="recorde" id="novo-recorde"></p>
-    <button class="btn" id="btn-jogar">Jogar de novo</button>
+    <div class="botoes">
+      <button class="btn" id="btn-jogar">🔄 Jogar de novo</button>
+      <button class="btn ghost" id="btn-config">⚙️ Trocar modo / dificuldade</button>
+    </div>
   </div>
 </div>
 
 <script>
 (function () {
+  'use strict';
+
+  // 18 emojis por tema: a dificuldade maior usa os 18 pares.
   var DECKS = {
     'emojis': {
       nome: 'Emojis',
       icone: '😊',
-      emojis: ['🚀', '🌈', '🍕', '⚽', '🎸', '🍩', '💎', '⚡']
+      emojis: ['🚀', '🌈', '🍕', '⚽', '🎸', '🍩', '💎', '⚡', '🍓', '🎈', '🚗', '🌵', '🦄', '🎁', '🍦', '🏀', '🐱', '🌙']
     },
     'dinosaurios': {
       nome: 'Dinossauros',
       icone: '🦖',
-      emojis: ['🦕', '🦖', '🐉', '🐲', '🦎', '🐊', '🐢', '🦴']
+      emojis: ['🦕', '🦖', '🐉', '🐲', '🦎', '🐊', '🐢', '🦴', '🦣', '🌋', '🍖', '🪨', '🦷', '🐾', '🌵', '🏜️', '🔥', '🥚']
     },
     'animais': {
       nome: 'Animais',
       icone: '🐼',
-      emojis: ['🐶', '🦊', '🐸', '🦁', '🐼', '🐙', '🦉', '🐝']
+      emojis: ['🐶', '🦊', '🐸', '🦁', '🐼', '🐙', '🦉', '🐝', '🐵', '🐰', '🦄', '🐷', '🦒', '🐘', '🐯', '🦓', '🦛', '🐳']
     },
     'profissoes': {
       nome: 'Profissões',
       icone: '👩‍⚕️',
-      emojis: ['👩‍⚕️', '👨‍🍳', '👩‍🏫', '👮', '🕵️', '👨‍🔬', '👩‍🚀', '🧑‍🚒']
+      emojis: ['👩‍⚕️', '👨‍🍳', '👩‍🏫', '👮', '🕵️', '👨‍🔬', '👩‍🚀', '🧑‍🚒', '👨‍💻', '👩‍🎨', '🧑‍🌾', '👨‍⚖️', '👩‍✈️', '🧑‍🔧', '👨‍🎤', '👩‍🎤', '🧑‍🚀', '👨‍🏫']
     }
   };
 
-  var HIGH_KEY = 'memoria-emojis-high';
+  // Dificuldades (como os níveis do quebra-cabeca): mais pares = tabuleiro maior.
+  var NIVEIS = [
+    { id: 'facil',  rot: '😊 Fácil',    pares: 4,  cols: 4, desc: '4 pares' },
+    { id: 'medio',  rot: '🙂 Médio',    pares: 6,  cols: 4, desc: '6 pares' },
+    { id: 'normal', rot: '😎 Normal',   pares: 8,  cols: 4, desc: '8 pares' },
+    { id: 'dificil', rot: '🤯 Difícil', pares: 12, cols: 6, desc: '12 pares' },
+    { id: 'insano', rot: '🔥 Insano',  pares: 18, cols: 6, desc: '18 pares' }
+  ];
+
+  var MODOS = [
+    { id: 'solo',  rot: '👤 1 Jogador',  desc: 'solo' },
+    { id: 'duelo', rot: '👥 2 Jogadores', desc: 'no mesmo aparelho' }
+  ];
+
+  var JOGADORES = [
+    { nome: 'Jogador 1', emoji: '🔵' },
+    { nome: 'Jogador 2', emoji: '🟠' }
+  ];
+
   var DECK_KEY = 'memoria-emojis-deck';
-  var deckAtual = localStorage.getItem(DECK_KEY) && DECKS[localStorage.getItem(DECK_KEY)]
-    ? localStorage.getItem(DECK_KEY) : 'emojis';
+  var MODO_KEY = 'memoria-emojis-modo';
+  var NIVEL_KEY = 'memoria-emojis-nivel';
+
+  function lerPref(chave, valido) {
+    try {
+      var v = localStorage.getItem(chave);
+      return (v && valido.indexOf(v) !== -1) ? v : null;
+    } catch (e) { return null; }
+  }
+  function salvarPref(chave, valor) {
+    try { localStorage.setItem(chave, valor); } catch (e) {}
+  }
+
+  var deckAtual = lerPref(DECK_KEY, Object.keys(DECKS)) || 'emojis';
+  var modoAtual = lerPref(MODO_KEY, MODOS.map(function (m) { return m.id; })) || 'solo';
+  var nivelAtual = NIVEIS.filter(function (n) { return n.id === lerPref(NIVEL_KEY, NIVEIS.map(function (x) { return x.id; })); })[0] || NIVEIS[2];
 
   var tabuleiroEl = document.getElementById('tabuleiro');
+  var subEl = document.getElementById('sub');
+  var modosEl = document.getElementById('modos');
+  var dificuldadesEl = document.getElementById('dificuldades');
   var temasEl = document.getElementById('temas');
+  var placarSoloEl = document.getElementById('placar-solo');
+  var placarDueloEl = document.getElementById('placar-duelo');
   var paresEl = document.getElementById('pares');
   var tentativasEl = document.getElementById('tentativas');
   var recordeEl = document.getElementById('recorde');
+  var paresJ1El = document.getElementById('pares-j1');
+  var paresJ2El = document.getElementById('pares-j2');
+  var tentativasDueloEl = document.getElementById('tentativas-duelo');
+  var caixaJ1El = document.getElementById('caixa-j1');
+  var caixaJ2El = document.getElementById('caixa-j2');
+  var sessaoEl = document.getElementById('vitorias-sessao');
+  var statusEl = document.getElementById('status');
   var overlay = document.getElementById('overlay');
-  var resultado = document.getElementById('resultado');
-  var novoRecorde = document.getElementById('novo-recorde');
+  var trofeuEl = document.getElementById('trofeu');
+  var tituloEl = document.getElementById('titulo-overlay');
+  var resultadoEl = document.getElementById('resultado');
+  var novoRecordeEl = document.getElementById('novo-recorde');
 
-  var embaralhados = [];
   var primeiro = null;
   var bloqueado = false;
+  var terminado = false;
   var tentativas = 0;
   var paresEncontrados = 0;
+  var jogadorAtual = 0;              // 0 = Jogador 1, 1 = Jogador 2 (só no duelo)
+  var paresPorJogador = [0, 0];
+  var statusEspecial = null;        // mensagem temporária ("🎉 Par! Jogue de novo")
+  var vitoriasSessao = { j1: 0, j2: 0, empates: 0 }; // só no duelo, entre partidas
 
-  function lerRecorde() {
-    try { return parseInt(localStorage.getItem(HIGH_KEY), 10) || null; }
-    catch (e) { return null; }
+  function recordeKey(pares) { return 'memoria-emojis-high-' + pares; }
+
+  function lerRecorde(pares) {
+    try {
+      var v = parseInt(localStorage.getItem(recordeKey(pares)), 10);
+      if (!isNaN(v)) return v;
+      // compatibilidade: o recorde antigo (8 pares) foi salvo sem sufixo
+      if (pares === 8) {
+        var antigo = parseInt(localStorage.getItem('memoria-emojis-high'), 10);
+        if (!isNaN(antigo)) return antigo;
+      }
+    } catch (e) {}
+    return null;
   }
 
   function atualizarPlacar() {
-    paresEl.textContent = paresEncontrados + '/8';
-    tentativasEl.textContent = tentativas;
-    var r = lerRecorde();
-    recordeEl.textContent = r === null ? '—' : r;
+    if (modoAtual === 'duelo') {
+      paresJ1El.textContent = paresPorJogador[0] + '/' + nivelAtual.pares;
+      paresJ2El.textContent = paresPorJogador[1] + '/' + nivelAtual.pares;
+      tentativasDueloEl.textContent = tentativas;
+      caixaJ1El.classList.toggle('ativo', !terminado && jogadorAtual === 0);
+      caixaJ2El.classList.toggle('ativo', !terminado && jogadorAtual === 1);
+      sessaoEl.innerHTML = '🏆 Vitórias na sessão: <b>' + JOGADORES[0].nome + '</b> ' + vitoriasSessao.j1 +
+        ' • <b>' + JOGADORES[1].nome + '</b> ' + vitoriasSessao.j2 +
+        ' • Empates ' + vitoriasSessao.empates;
+    } else {
+      paresEl.textContent = paresEncontrados + '/' + nivelAtual.pares;
+      tentativasEl.textContent = tentativas;
+      var r = lerRecorde(nivelAtual.pares);
+      recordeEl.textContent = r === null ? '—' : r;
+    }
+  }
+
+  function atualizarStatus() {
+    if (modoAtual !== 'duelo') {
+      statusEl.classList.add('hidden');
+      return;
+    }
+    statusEl.classList.remove('hidden');
+    if (terminado) {
+      statusEl.textContent = '🏁 Fim de partida!';
+      statusEl.classList.remove('aviso');
+      return;
+    }
+    var j = JOGADORES[jogadorAtual];
+    statusEl.textContent = statusEspecial || ('▶ Vez do ' + j.emoji + ' ' + j.nome);
+    statusEl.classList.toggle('aviso', !!statusEspecial && statusEspecial.indexOf('❌') === 0);
   }
 
   function embaralhar(arr) {
@@ -301,6 +551,41 @@
       var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
     }
     return arr;
+  }
+
+  function criarChipsModo() {
+    modosEl.innerHTML = '';
+    MODOS.forEach(function (m) {
+      var chip = document.createElement('button');
+      chip.className = 'chip' + (m.id === modoAtual ? ' ativo' : '');
+      chip.innerHTML = m.rot + '<small>' + m.desc + '</small>';
+      chip.addEventListener('click', function () {
+        if (m.id === modoAtual) return;
+        modoAtual = m.id;
+        salvarPref(MODO_KEY, m.id);
+        if (m.id === 'duelo') vitoriasSessao = { j1: 0, j2: 0, empates: 0 };
+        criarChipsModo();
+        iniciar();
+      });
+      modosEl.appendChild(chip);
+    });
+  }
+
+  function criarChipsDificuldade() {
+    dificuldadesEl.innerHTML = '';
+    NIVEIS.forEach(function (n) {
+      var chip = document.createElement('button');
+      chip.className = 'chip' + (n.id === nivelAtual.id ? ' ativo' : '');
+      chip.innerHTML = n.rot + '<small>' + n.desc + '</small>';
+      chip.addEventListener('click', function () {
+        if (n.id === nivelAtual.id) return;
+        nivelAtual = n;
+        salvarPref(NIVEL_KEY, n.id);
+        criarChipsDificuldade();
+        iniciar();
+      });
+      dificuldadesEl.appendChild(chip);
+    });
   }
 
   function criarTemaChips() {
@@ -312,7 +597,7 @@
       chip.addEventListener('click', function () {
         if (id === deckAtual) return;
         deckAtual = id;
-        try { localStorage.setItem(DECK_KEY, id); } catch (e) {}
+        salvarPref(DECK_KEY, id);
         criarTemaChips();
         iniciar();
       });
@@ -322,41 +607,54 @@
 
   function iniciar() {
     overlay.classList.remove('mostra');
-    var emojisDoDeck = DECKS[deckAtual].emojis;
-    embaralhados = embaralhar(emojisDoDeck.slice()).concat([]);
-    // cada emoji aparece 2 vezes
-    var par = embaralhados.concat(embaralhados);
-    embaralhados = embaralhar(par);
-
     primeiro = null;
     bloqueado = false;
+    terminado = false;
     tentativas = 0;
     paresEncontrados = 0;
+    jogadorAtual = 0;
+    paresPorJogador = [0, 0];
+    statusEspecial = null;
+
+    tabuleiroEl.classList.toggle('cols-6', nivelAtual.cols === 6);
+    placarSoloEl.classList.toggle('hidden', modoAtual === 'duelo');
+    placarDueloEl.classList.toggle('hidden', modoAtual !== 'duelo');
+    sessaoEl.classList.toggle('hidden', modoAtual !== 'duelo');
+
+    subEl.textContent = modoAtual === 'duelo'
+      ? '👥 2 jogadores: vire dois cartões — quem achar o par joga de novo! (' + nivelAtual.pares + ' pares)'
+      : 'Vire dois cartões e encontre os ' + nivelAtual.pares + ' pares!';
+
+    // usa só os primeiros `pares` emojis do tema (baralhos têm 18)
+    var emojis = DECKS[deckAtual].emojis.slice(0, nivelAtual.pares);
+    var cartas = embaralhar(emojis.concat(emojis));
+
     atualizarPlacar();
+    atualizarStatus();
 
     tabuleiroEl.innerHTML = '';
-    for (var i = 0; i < embaralhados.length; i++) {
-      (function (idx) {
-        var carta = document.createElement('div');
-        carta.className = 'carta';
-        carta.dataset.emoji = embaralhados[idx];
-        carta.innerHTML =
-          '<div class="face frente">' + embaralhados[idx] + '</div>' +
-          '<div class="face verso">❓</div>';
-        carta.addEventListener('click', function () { virar(carta, idx); });
-        tabuleiroEl.appendChild(carta);
-      })(i);
-    }
+    cartas.forEach(function (emoji, idx) {
+      var carta = document.createElement('div');
+      carta.className = 'carta';
+      carta.dataset.emoji = emoji;
+      carta.innerHTML =
+        '<div class="face frente">' + emoji + '</div>' +
+        '<div class="face verso">❓</div>';
+      carta.addEventListener('click', function () { virar(carta); });
+      tabuleiroEl.appendChild(carta);
+    });
   }
 
-  function virar(carta, idx) {
-    if (bloqueado) return;
+  function virar(carta) {
+    if (bloqueado || terminado) return;
     if (carta.classList.contains('virada')) return;
 
     carta.classList.add('virada');
 
     if (!primeiro) {
-      primeiro = { el: carta, idx: idx };
+      primeiro = carta;
+      // nova tentativa do jogador da vez: limpa a mensagem temporária
+      if (statusEspecial) { statusEspecial = null; atualizarStatus(); }
       return;
     }
 
@@ -366,45 +664,86 @@
     primeiro = null;
     bloqueado = true;
 
-    if (par1.el.dataset.emoji === carta.dataset.emoji) {
+    if (par1.dataset.emoji === carta.dataset.emoji) {
       paresEncontrados++;
+      if (modoAtual === 'duelo') paresPorJogador[jogadorAtual]++;
       atualizarPlacar();
       setTimeout(function () {
-        par1.el.classList.add('pareada');
+        par1.classList.add('pareada');
         carta.classList.add('pareada');
-        par1.el.style.pointerEvents = 'none';
+        par1.style.pointerEvents = 'none';
         carta.style.pointerEvents = 'none';
         bloqueado = false;
+        if (modoAtual === 'duelo' && !terminado) {
+          statusEspecial = '🎉 Par do ' + JOGADORES[jogadorAtual].emoji + ' ' + JOGADORES[jogadorAtual].nome + '! Jogue de novo.';
+          atualizarStatus();
+        }
         checarFim();
       }, 350);
     } else {
       atualizarPlacar();
       setTimeout(function () {
-        par1.el.classList.remove('virada');
+        par1.classList.remove('virada');
         carta.classList.remove('virada');
         bloqueado = false;
+        if (modoAtual === 'duelo') {
+          jogadorAtual = 1 - jogadorAtual; // passa a vez
+          statusEspecial = '❌ Não combinou! Vez do ' + JOGADORES[jogadorAtual].emoji + ' ' + JOGADORES[jogadorAtual].nome;
+        }
+        atualizarPlacar();
+        atualizarStatus();
       }, 800);
     }
   }
 
   function checarFim() {
-    if (paresEncontrados < 8) return;
-
-    var recorde = lerRecorde();
-    var bateu = recorde === null || tentativas < recorde;
-    if (bateu) {
-      try { localStorage.setItem(HIGH_KEY, String(tentativas)); } catch (e) {}
-    }
+    if (paresEncontrados < nivelAtual.pares) return;
+    terminado = true;
     atualizarPlacar();
+    atualizarStatus();
 
-    resultado.textContent = 'Você encontrou os 8 pares em ' + tentativas + ' tentativas.';
-    novoRecorde.textContent = bateu ? '🎉 Novo recorde!' : '🏅 Recorde: ' + Math.min(tentativas, recorde);
+    if (modoAtual === 'duelo') {
+      var vencedor = paresPorJogador[0] === paresPorJogador[1] ? -1
+        : (paresPorJogador[0] > paresPorJogador[1] ? 0 : 1);
+      if (vencedor === 0) vitoriasSessao.j1++;
+      else if (vencedor === 1) vitoriasSessao.j2++;
+      else vitoriasSessao.empates++;
+      atualizarPlacar();
+
+      trofeuEl.textContent = vencedor === -1 ? '🤝' : '👑';
+      tituloEl.textContent = vencedor === -1
+        ? 'Empate!'
+        : JOGADORES[vencedor].emoji + ' ' + JOGADORES[vencedor].nome + ' venceu!';
+      resultadoEl.textContent = JOGADORES[0].emoji + ' ' + JOGADORES[0].nome + ': ' + paresPorJogador[0] +
+        ' pares • ' + JOGADORES[1].emoji + ' ' + JOGADORES[1].nome + ': ' + paresPorJogador[1] +
+        ' pares — em ' + tentativas + ' tentativas.';
+      novoRecordeEl.textContent = '🏆 Vitórias na sessão: ' + JOGADORES[0].nome + ' ' + vitoriasSessao.j1 +
+        ' • ' + JOGADORES[1].nome + ' ' + vitoriasSessao.j2 +
+        ' • Empates ' + vitoriasSessao.empates;
+    } else {
+      var recorde = lerRecorde(nivelAtual.pares);
+      var bateu = recorde === null || tentativas < recorde;
+      if (bateu) {
+        try { localStorage.setItem(recordeKey(nivelAtual.pares), String(tentativas)); } catch (e) {}
+      }
+      trofeuEl.textContent = '🏆';
+      tituloEl.textContent = 'Você encontrou todos!';
+      resultadoEl.textContent = 'Você encontrou os ' + nivelAtual.pares + ' pares em ' + tentativas + ' tentativas.';
+      novoRecordeEl.textContent = bateu
+        ? '🎉 Novo recorde!'
+        : (recorde === null ? '' : '🏅 Recorde: ' + recorde + ' tentativas');
+    }
     overlay.classList.add('mostra');
   }
 
   document.getElementById('btn-reiniciar').addEventListener('click', iniciar);
   document.getElementById('btn-jogar').addEventListener('click', iniciar);
+  document.getElementById('btn-config').addEventListener('click', function () {
+    overlay.classList.remove('mostra');
+  });
 
+  criarChipsModo();
+  criarChipsDificuldade();
   criarTemaChips();
   iniciar();
 })();
