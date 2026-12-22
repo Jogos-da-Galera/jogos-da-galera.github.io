@@ -38,6 +38,38 @@
       gap: 16px;
       align-items: flex-start;
     }
+    /* Seletor de variações (padrão Quebra-Brasil / Flappy Varia) */
+    #variants {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      width: min(640px, 100%);
+    }
+    .var-btn {
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel);
+      color: #f5f0ff;
+      padding: 8px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-family: inherit;
+      text-align: center;
+    }
+    .var-btn .var-emoji { font-size: 1.4rem; line-height: 1; }
+    .var-btn .var-name { font-weight: 800; font-size: 0.95rem; }
+    .var-btn .var-tag { font-size: 0.68rem; color: #b9a8d9; line-height: 1.2; }
+    .var-btn .var-meta { font-size: 0.68rem; color: #d9cdf0; }
+    .var-btn .var-meta b { color: var(--accent); }
+    .var-btn:hover { border-color: var(--accent); }
+    .var-btn.sel {
+      border-color: var(--accent);
+      box-shadow: 0 0 12px rgba(232, 121, 249, 0.45);
+      background: rgba(168, 85, 247, 0.25);
+    }
     #boardWrap {
       position: relative;
     }
@@ -118,6 +150,12 @@
     #btn-rotate{ grid-column: 4; grid-row: 2; }
     #btn-drop  { grid-column: 2 / span 2; grid-row: 1; }
     @media (max-width: 640px) {
+      #variants { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+      .var-btn { padding: 6px 4px; }
+      .var-btn .var-emoji { font-size: 1.15rem; }
+      .var-btn .var-name { font-size: 0.85rem; }
+      .var-btn .var-tag { font-size: 0.62rem; }
+      .var-btn .var-meta { font-size: 0.62rem; }
       body { gap: 8px; padding: 10px; }
       h1 { font-size: 1.05rem; }
       #layout { flex-direction: column; align-items: center; gap: 8px; width: 100%; }
@@ -149,7 +187,8 @@
   </style>
 </head>
 <body>
-  <h1>🧱 Tetris</h1>
+  <h1 id="title">🧱 Tetris</h1>
+  <div id="variants" aria-label="Variações do Tetris"></div>
   <div id="layout">
     <div id="boardWrap">
       <canvas id="game" width="300" height="600"></canvas>
@@ -207,20 +246,58 @@
 
     // Pontuação clássica: 40 / 100 / 300 / 1200 × (nível)
     const LINE_POINTS = [0, 40, 100, 300, 1200];
-    // Velocidade (ms por linha) por nível, igual à fórmula clássica ajustada
+
+    // ---------- Variações ----------
+    // Cada variação muda a MECÂNICA (não só a cor): velocidade, sorteio das
+    // peças (7-bag ou puro acaso), fantasma, espelhamento e multiplicador.
+    // Padrão inspirado no Quebra-Brasil (cards) e no Flappy/Sapinho Varia
+    // (recorde separado por variação).
+    const VARIANTS = [
+      { id: "classico", emoji: "🧱", nome: "Clássico",
+        tag: "O original, com 7-bag", speedMul: 1, pointsMul: 1,
+        bag: true, ghost: true, mirror: false, linesPerLevel: 10,
+        primary: "#a855f7", accent: "#e879f9" },
+      { id: "turbo", emoji: "⚡", nome: "Turbo",
+        tag: "Peças rápidas, pontos ×2", speedMul: 0.6, pointsMul: 2,
+        bag: true, ghost: true, mirror: false, linesPerLevel: 8,
+        primary: "#eab308", accent: "#facc15" },
+      { id: "caos", emoji: "🎲", nome: "Caos",
+        tag: "Sem bag, sem fantasma, ×1,5", speedMul: 0.85, pointsMul: 1.5,
+        bag: false, ghost: false, mirror: false, linesPerLevel: 10,
+        primary: "#ef4444", accent: "#f87171" },
+      { id: "espelhado", emoji: "🪞", nome: "Espelhado",
+        tag: "Controles e tabuleiro invertidos", speedMul: 1, pointsMul: 1,
+        bag: true, ghost: true, mirror: true, linesPerLevel: 10,
+        primary: "#0ea5e9", accent: "#38bdf8" },
+    ];
+    let currentVariant = VARIANTS[0];
+    let bag = []; // peças restantes do 7-bag atual (só em variações com bag)
+
+    // Velocidade (ms por linha) por nível, ajustada pela variação
     function dropInterval(level) {
-      return Math.max(80, 800 - (level - 1) * 65);
+      return Math.max(60, (800 - (level - 1) * 65) * currentVariant.speedMul);
     }
 
-    const HIGH_KEY = "tetris-high";
+    // Recorde por variação: { "classico": 1234, "turbo": 5678, ... }
+    const HIGHS_KEY = "tetris-highs";
+    let highs = {};
+    try { highs = JSON.parse(localStorage.getItem(HIGHS_KEY) || "{}"); } catch (e) {}
+    // Migra o recorde único antigo ("tetris-high") para a variação Clássica
+    if (!highs.classico) {
+      const legacy = Number(localStorage.getItem("tetris-high") || 0);
+      if (legacy) highs.classico = legacy;
+    }
+    function saveHighs() {
+      try { localStorage.setItem(HIGHS_KEY, JSON.stringify(highs)); } catch (e) {}
+    }
     let grid, piece, nextPiece;
-    let score, level, lines, highScore, dropTimer, lastTime;
+    let score, level, lines, dropTimer, lastTime;
     let paused = false, over = false, started = false;
     let clearAnim = null; // { rows: [y...], t, dur }
     let popups = [];      // { text, pts, t, dur }
+    let runToken = 0;     // invalida loops antigos ao trocar de variação
 
-    highScore = Number(localStorage.getItem(HIGH_KEY) || 0);
-    document.getElementById("high").textContent = highScore;
+    function highFor() { return highs[currentVariant.id] || 0; }
 
     function emptyGrid() {
       return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -276,6 +353,10 @@
     }
 
     function move(dx) {
+      // Espelhado: setas/botões trocam de lado (o tabuleiro também é
+      // desenhado espelhado, então a peça continua indo para o lado
+      // pressionado na tela)
+      if (currentVariant.mirror) dx = -dx;
       if (!collides(piece, null, dx, 0)) piece.x += dx;
     }
 
@@ -339,40 +420,83 @@
         grid.splice(y, 1);
         grid.unshift(Array(COLS).fill(null));
       }
-      const pts = LINE_POINTS[n] * level;
+      const pts = Math.round(LINE_POINTS[n] * level * currentVariant.pointsMul);
       score += pts;
       lines += n;
-      level = Math.floor(lines / 10) + 1;
+      level = Math.floor(lines / currentVariant.linesPerLevel) + 1;
       popups.push({ text: CLEAR_NAMES[n], pts, t: 0, dur: 900 });
       clearAnim = null;
       spawnNext();
     }
 
+    function shuffledBag() {
+      const a = [...PIECE_NAMES];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
     function randomPiece() {
+      // 7-bag: cada ciclo entrega as 7 peças uma vez (Clássico/Turbo/
+      // Espelhado). Caos: sorteio puro, pode repetir a mesma peça várias
+      // vezes seguidas.
+      if (currentVariant.bag) {
+        if (!bag.length) bag = shuffledBag();
+        return bag.pop();
+      }
       return PIECE_NAMES[Math.floor(Math.random() * PIECE_NAMES.length)];
     }
 
-    function reset() {
+    function applyVariantTheme() {
+      document.documentElement.style.setProperty("--primary", currentVariant.primary);
+      document.documentElement.style.setProperty("--accent", currentVariant.accent);
+      document.getElementById("title").textContent =
+        currentVariant.emoji + " Tetris — " + currentVariant.nome;
+    }
+
+    function updateVariantUI() {
+      document.querySelectorAll(".var-btn").forEach((b) => {
+        const v = VARIANTS[+b.dataset.v];
+        b.classList.toggle("sel", v.id === currentVariant.id);
+        const bestEl = b.querySelector(".var-best");
+        if (bestEl) bestEl.textContent = highs[v.id] || 0;
+      });
+    }
+
+    function reset(variantId) {
+      if (variantId) {
+        const v = VARIANTS.find((x) => x.id === variantId);
+        if (v) currentVariant = v;
+      }
+      applyVariantTheme();
+      updateVariantUI();
+      bag = [];
       grid = emptyGrid();
       score = 0; level = 1; lines = 0;
       dropTimer = 0;
       paused = false; over = false; started = true;
+      clearAnim = null; popups = [];
       nextPiece = randomPiece();
       piece = spawnPiece(randomPiece());
       overlay.classList.remove("show");
       updateHud();
-      requestAnimationFrame(loop);
+      const my = ++runToken;
+      requestAnimationFrame((t) => loop(t, my));
     }
 
     function gameOver() {
       over = true;
-      if (score > highScore) {
-        highScore = score;
-        localStorage.setItem(HIGH_KEY, highScore);
+      if (score > highFor()) {
+        highs[currentVariant.id] = score;
+        saveHighs();
+        updateVariantUI();
       }
       updateHud();
       overlayTitle.textContent = "🏁 Fim de jogo!";
-      overlayText.textContent = "Pontuação: " + score;
+      overlayText.textContent =
+        currentVariant.emoji + " " + currentVariant.nome + " — Pontuação: " + score;
       overlay.classList.add("show");
     }
 
@@ -386,13 +510,13 @@
       } else {
         overlay.classList.remove("show");
         lastTime = performance.now();
-        requestAnimationFrame(loop);
+        requestAnimationFrame((t) => loop(t, runToken));
       }
     }
 
     function updateHud() {
       document.getElementById("score").textContent = score;
-      document.getElementById("high").textContent = highScore;
+      document.getElementById("high").textContent = highFor();
       document.getElementById("level").textContent = level;
       document.getElementById("lines").textContent = lines;
     }
@@ -421,6 +545,12 @@
     function draw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
+      // Espelhado: desenha o tabuleiro virado na horizontal (o input já
+      // inverte em move(), então o que aparece é o espelho fiel)
+      if (currentVariant.mirror) {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+      }
       // tremida da tela durante a limpeza
       if (clearAnim) {
         const k = 1 - clearAnim.t / clearAnim.dur;
@@ -450,10 +580,12 @@
         }
       }
       if (!over && started) {
-        // fantasma
-        const gy = ghostY();
-        for (const [cx, cy] of piece.cells) {
-          if (gy + cy >= 0) drawCell(ctx, piece.x + cx, gy + cy, "", "", true);
+        // fantasma (Caos não tem)
+        if (currentVariant.ghost) {
+          const gy = ghostY();
+          for (const [cx, cy] of piece.cells) {
+            if (gy + cy >= 0) drawCell(ctx, piece.x + cx, gy + cy, "", "", true);
+          }
         }
         // peça atual
         for (const [cx, cy] of piece.cells) {
@@ -509,8 +641,8 @@
       }
     }
 
-    function loop(time) {
-      if (over || paused) return;
+    function loop(time, token) {
+      if (token !== runToken || over || paused) return;
       if (!lastTime) lastTime = time;
       const delta = time - lastTime;
       lastTime = time;
@@ -532,7 +664,7 @@
       popups = popups.filter(p => p.t < p.dur);
       draw();
       updateHud();
-      if (!over && !paused) requestAnimationFrame(loop);
+      if (!over && !paused) requestAnimationFrame((t) => loop(t, token));
     }
 
     // Teclado
@@ -540,7 +672,9 @@
       const key = e.key;
       if (["ArrowLeft","ArrowRight","ArrowDown","ArrowUp"," ","Spacebar"].includes(key) || key.startsWith("Arrow")) e.preventDefault();
       if (key === "p" || key === "P") { togglePause(); return; }
-      if (key === "r" || key === "R") { reset(); return; }
+      if (key === "r" || key === "R") { reset(currentVariant.id); return; }
+      // 1-4: troca de variação (reinicia a partida nela)
+      if (["1", "2", "3", "4"].includes(key)) { reset(VARIANTS[+key - 1].id); return; }
       if (over || paused || !started) {
         if ((key === " " || key === "Enter") && over) reset();
         return;
@@ -576,11 +710,29 @@
     bindBtn("btn-rotate", () => tryRotate());
     bindBtn("btn-drop", () => hardDrop());
 
-    // Estado inicial
+    // Botões de variação (gerados a partir de VARIANTS)
+    const variantsEl = document.getElementById("variants");
+    VARIANTS.forEach((v, i) => {
+      const b = document.createElement("button");
+      b.className = "var-btn";
+      b.dataset.v = i;
+      b.innerHTML =
+        '<span class="var-emoji">' + v.emoji + '</span>' +
+        '<span class="var-name">' + v.nome + '</span>' +
+        '<span class="var-tag">' + v.tag + '</span>' +
+        '<span class="var-meta">pontos ×' + v.pointsMul +
+        ' · recorde <b class="var-best">' + (highs[v.id] || 0) + '</b></span>';
+      b.addEventListener("click", () => reset(v.id));
+      variantsEl.appendChild(b);
+    });
+    applyVariantTheme();
+    updateVariantUI();
+
+    // Estado inicial: escolher uma variação começa a partida
     grid = emptyGrid();
     draw();
     overlayTitle.textContent = "🧱 Tetris";
-    overlayText.textContent = "Pressione R ou toque em um botão para começar";
+    overlayText.textContent = "Escolha uma variação acima (ou pressione 1–4) para jogar!";
     overlay.classList.add("show");
   </script>
 </body>

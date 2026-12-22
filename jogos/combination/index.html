@@ -69,6 +69,18 @@
     box-shadow:0 0 18px rgba(255,87,34,.45);
   }
   .cbtn:active { transform:scale(.95); }
+  /* barra de fases desbloqueadas (mesmo padrão do Papai Noel) */
+  #stage-bar { display:none; width:100%; max-width:520px; gap:6px; flex-wrap:wrap; justify-content:center; }
+  #stage-bar.visible { display:flex; }
+  #stage-bar button {
+    width:38px; height:38px; border-radius:10px; border:2px solid #6c5aa8;
+    background:linear-gradient(180deg,#5e35b1,#311b92); color:#fff;
+    font-weight:800; font-size:16px; cursor:pointer;
+    box-shadow:0 4px 0 #1a1030;
+  }
+  #stage-bar button:active:not(:disabled){ transform:translateY(2px); box-shadow:0 2px 0 #1a1030; }
+  #stage-bar button:disabled{ filter:grayscale(1); opacity:.45; cursor:default; }
+  #stage-bar button.current{ border-color:#ffd54f; box-shadow:0 0 12px rgba(255,213,79,.6); }
 </style>
 </head>
 <body>
@@ -79,6 +91,7 @@
     <button id="mute-btn" title="Som">🔊</button>
   </div>
 </div>
+<div id="stage-bar" aria-label="Escolher fase"></div>
 <div id="controls">
   <div id="elem-bar"><span id="elem-hint">Derrote os chefes para roubar os elementos! 🧱👾</span></div>
   <div id="action-btns">
@@ -181,7 +194,17 @@ const STAGES = [
     pool:["dragao","golem","robo","vampiro","esqueleto"], weak:[[],["comidas","bola"],["fogo","agua","veneno"],["queijo","animais","acido"]],
     count:30, spawnEvery:1.1, speedMul:1.55, shootChance:.4, bg:100,
     boss:{ type:"zumbi", name:"REI ZUMBI", hp:110, weak:["veneno","acido","bola"], weak2:["fogo","ar","animais"], scale:3.3, crown:true } },
-];/* ---------------- ESTADO ---------------- */
+];
+/* ---------------- SAVE (nível desbloqueado + recorde, como no Papai Noel) ---------------- */
+let save=(function(){
+  try{const j=localStorage.getItem("combination-save");if(j){const o=JSON.parse(j);if(o&&typeof o.lv==="number")return{lv:Math.max(0,Math.min(STAGES.length-1,o.lv|0)),best:Math.max(0,o.best|0)};}}catch(e){}
+  // migra o recorde antigo (só "combination-high") para o novo formato
+  let best=0; try{best=parseInt(localStorage.getItem("combination-high")||"0",10)||0;}catch(e){}
+  return {lv:0,best};
+})();
+function saveGame(){try{localStorage.setItem("combination-save",JSON.stringify(save));}catch(e){}}
+
+/* ---------------- ESTADO ---------------- */
 const G = {
   state:"menu",        // menu | intro | play | gameover | victory | pause
   phase:"waves",       // waves | boss | drop  (dentro do play)
@@ -194,7 +217,6 @@ const G = {
   banner:"", bannerSub:"", bannerT:0,
   toast:"", toastT:0,
   firing:false,
-  high: parseInt(localStorage.getItem("combination-high")||"0",10),
 };
 let player = { x:W/2, y:H-84, speed:340, inv:0, fireCd:0, headBob:0 };
 let enemies=[], bullets=[], ebullets=[], particles=[], pickup=null, boss=null, hearts=[], powerups=[];
@@ -763,10 +785,22 @@ function updateParticles(dt){
 }
 function showBanner(t,sub,dur){ G.banner=t; G.bannerSub=sub||""; G.bannerT=dur||2; }
 function showToast(t){ G.toast=t; G.toastT=1.4; }/* ---------------- FLUXO DO JOGO ---------------- */
-function startGame(){
-  G.state="play"; G.score=0; G.lives=5; G.stage=0; G.kills=0;
+function startGame(stageIdx){
+  // Sem argumento: continua na fase mais alta desbloqueada (save.lv),
+  // como o botão INICIAR do Papai Noel. Com argumento: só fases desbloqueadas.
+  const start = stageIdx==null ? save.lv : Math.max(0, Math.min(STAGES.length-1, stageIdx|0));
+  if(start > save.lv) return;
+  G.state="play"; G.score=0; G.lives=5; G.stage=start; G.kills=0;
   G.barrierHp=G.barrierMaxHp;
-  G.owned=[]; G.levels={}; G.mix=[];
+  // Começar numa fase desbloqueada já concede os elementos dos chefes
+  // anteriores (cada chefe i dá ELEMENT_ORDER[i]), senão as fraquezas
+  // que pedem esses elementos seriam impossíveis.
+  G.owned=[]; G.levels={};
+  for(let i=0;i<G.stage;i++){
+    const el=ELEMENT_ORDER[i];
+    if(el){ G.owned.push(el); G.levels[el]=1; }
+  }
+  G.mix=[];
   enemies=[]; bullets=[]; ebullets=[]; particles=[]; pickup=null; boss=null; hearts=[]; powerups=[];
   player.x=W/2; player.inv=1; player.fireCd=0;
   G.pow.inv=0; G.pow.triple=0; G.pow.rapid=0;
@@ -813,6 +847,10 @@ function updateDrop(dt){
 function collectElement(el){
   if(!G.owned.includes(el)) G.owned.push(el);
   G.levels[el]=(G.levels[el]||0)+1;
+  // Fase concluída: desbloqueia a próxima e salva (como no Papai Noel).
+  save.lv=Math.max(save.lv, Math.min(STAGES.length-1, G.stage+1));
+  saveGame();
+  buildStageBar();
   const c=ELEMENTS[el];
   showBanner(c.icon+" NOVO ELEMENTO!", c.nome+(G.levels[el]>1?" ★"+G.levels[el]:"")+" — use na mistura!", 2.4);
   sfx.power();
@@ -964,11 +1002,11 @@ function hurtPlayer(){
 }
 function gameOver(){
   G.state="gameover";
-  if(G.score>G.high){ G.high=G.score; localStorage.setItem("combination-high",String(G.high)); }
+  if(G.score>save.best){ save.best=G.score; saveGame(); }
 }
 function winGame(){
   G.state="victory";
-  if(G.score>G.high){ G.high=G.score; localStorage.setItem("combination-high",String(G.high)); }
+  if(G.score>save.best){ save.best=G.score; saveGame(); }
 }
 
 /* ---------------- MISTURA DE ELEMENTOS ---------------- */
@@ -997,6 +1035,26 @@ function refreshElemBar(){
     b.style.setProperty("--glow",c.glow);
     b.innerHTML='<span class="ico">'+c.icon+'</span><span>'+c.nome+'</span>'+(G.levels[el]>1?'<span class="lvl">★'+G.levels[el]+'</span>':"");
     b.addEventListener("pointerdown",ev=>{ ev.preventDefault(); sfx.ensure(); toggleMix(el); });
+    bar.appendChild(b);
+  });
+}
+/* Barra de fases: botões 1..12, trancados (🔒/disabled) acima de save.lv,
+   igual ao menuLvls do Papai Noel. A visibilidade é ligada em render(). */
+function buildStageBar(){
+  const bar=document.getElementById("stage-bar"); if(!bar) return;
+  bar.innerHTML="";
+  STAGES.forEach((s,i)=>{
+    const b=document.createElement("button");
+    b.type="button";
+    if(i<=save.lv){
+      b.textContent=i+1;
+      b.title=s.icon+" "+s.name;
+      if(i===save.lv) b.classList.add("current");
+      b.addEventListener("click",()=>{ b.blur(); sfx.ensure(); sfx.click(); startGame(i); });
+    } else {
+      b.disabled=true; b.textContent="🔒";
+      b.title=s.icon+" "+s.name+" (trancada)";
+    }
     bar.appendChild(b);
   });
 }
@@ -1146,6 +1204,12 @@ function drawBackground(){
 
 /* ---------------- RENDER ---------------- */
 function render(){
+  // Barra de fases (DOM): visível no menu e nas telas de fim de jogo.
+  const sb=document.getElementById("stage-bar");
+  if(sb){
+    const vis=G.state==="menu"||G.state==="gameover"||G.state==="victory";
+    if(sb.classList.contains("visible")!==vis) sb.classList.toggle("visible",vis);
+  }
   ctx.save();
   if(G.shake>0) ctx.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);
 
@@ -1380,7 +1444,8 @@ function drawMenu(){
   ctx.globalAlpha=.6+Math.sin(G.time*4)*.4;
   ctx.fillText("TOQUE ou ESPAÇO para jogar",W/2,610);
   ctx.globalAlpha=1;
-  if(G.high>0){ ctx.fillStyle="#80deea"; ctx.font="14px system-ui"; ctx.fillText("Recorde: ⭐ "+G.high,W/2,650); }
+  if(save.best>0){ ctx.fillStyle="#80deea"; ctx.font="14px system-ui"; ctx.fillText("Recorde: ⭐ "+save.best,W/2,650); }
+  if(save.lv>0){ ctx.fillStyle="#b39ddb"; ctx.font="14px system-ui"; ctx.fillText("▶ Toque para continuar na fase "+(save.lv+1)+" — ou escolha outra nos botões abaixo",W/2,672); }
 }
 function drawGameOver(){
   drawBackground();
@@ -1391,7 +1456,7 @@ function drawGameOver(){
   ctx.fillStyle="#fff"; ctx.font="20px system-ui";
   ctx.fillText("⭐ "+G.score+" pontos",W/2,310);
   ctx.fillStyle="#80deea"; ctx.font="15px system-ui";
-  ctx.fillText("Recorde: "+G.high,W/2,345);
+  ctx.fillText("Recorde: "+save.best,W/2,345);
   ctx.fillStyle="#ffd54f"; ctx.font="bold 17px system-ui";
   ctx.globalAlpha=.6+Math.sin(G.time*4)*.4;
   ctx.fillText("TOQUE ou ESPAÇO para tentar de novo",W/2,430);
@@ -1478,6 +1543,7 @@ function loop(t){
   requestAnimationFrame(loop);
 }
 refreshElemBar();
+buildStageBar();
 requestAnimationFrame(loop);
 </script>
 </body>

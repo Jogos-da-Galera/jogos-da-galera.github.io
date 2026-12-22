@@ -163,6 +163,8 @@ const THEME = {
   bairro:   { sky: "#a7d8ff", sky2: "#e8f7ff", ground: "#6ba368", grass: "#84bf7c", deco: "house", label: "Bairro" },
   cidade:   { sky: "#7f7fb8", sky2: "#c9c4e8", ground: "#7a7a8c", grass: "#9696a8", deco: "city",  label: "Cidade" },
   lar:      { sky: "#ffd6e8", sky2: "#fff0f7", ground: "#c98a5b", grass: "#e0a878", deco: "shelter", label: "Lar de Adoção" },
+  ceu:     { sky: "#6ec1f2", sky2: "#e6f7ff", ground: "#dfe9f2", grass: "#ffffff", deco: "cloud", label: "Avião" },
+  mar:     { sky: "#4db8e8", sky2: "#bdefff", ground: "#e8c46a", grass: "#f2d98c", deco: "beach", label: "Mar" },
 };
 
 // ------------------------- fases -------------------------
@@ -346,8 +348,95 @@ function makeLevels() {
   });
 
   // --- FASE 5: LAR DE ADOÇÃO (chefe) ---
+  // --- FASE 5: AVIÃO (céu / nuvens) ---
   L.push({
-    theme: "lar", title: "Fase 5 · Lar de Adoção",
+    theme: "ceu", title: "Fase 5 · Avião ✈️",
+    width: 7600,
+    grounds: [
+      {x:0,w:900},{x:1040,w:900},{x:2060,w:720},
+      {x:2920,w:900},{x:3960,w:800},{x:4880,w:900},{x:5900,w:1700}
+    ],
+    plats: [
+      {x:300,y:360,w:110},{x:540,y:300,w:110},{x:780,y:240,w:110},
+      {x:1250,y:360,w:120},{x:1500,y:300,w:120},{x:1750,y:240,w:120},
+      {x:2200,y:360,w:120},{x:2450,y:300,w:120},
+      {x:3100,y:360,w:120},{x:3350,y:300,w:120},{x:3600,y:240,w:120},
+      {x:4150,y:350,w:120},{x:4400,y:290,w:120},{x:4650,y:230,w:120},
+      {x:5100,y:350,w:120},{x:5350,y:290,w:120},{x:5600,y:230,w:120},
+      {x:6150,y:360,w:130},{x:6400,y:300,w:130},{x:6650,y:240,w:130},
+      {x:6950,y:340,w:120},
+    ],
+    enemies: [
+      {t:"bug", x:650},{t:"bug", x:1250},{t:"walker", x:1500},{t:"bug", x:2300},
+      {t:"walker", x:3200},{t:"bug", x:3600},{t:"walker", x:4300},{t:"bug", x:4700},
+      {t:"walker", x:5200},{t:"bug", x:5600},{t:"walker", x:6200},{t:"bug", x:6600},
+      {t:"flyer", x:900, y:300},{t:"flyer", x:1900, y:280},{t:"flyer", x:2800, y:320},
+      {t:"flyer", x:3800, y:290},{t:"flyer", x:4800, y:310},{t:"flyer", x:5800, y:280},
+      {t:"flyer", x:6800, y:300},
+    ],
+    foods: [
+      {x:350,y:320},{x:590,y:260},{x:830,y:200},{x:1300,y:320},{x:1550,y:260},
+      {x:1800,y:200},{x:2250,y:320},{x:2500,y:260},{x:3150,y:320},{x:3400,y:260},
+      {x:3650,y:200},{x:4200,y:310},{x:4450,y:250},{x:4700,y:190},
+      {x:5150,y:310},{x:5400,y:250},{x:5650,y:190},{x:6200,y:320},{x:6450,y:260},
+      {x:6700,y:200},{x:7000,y:GY-22},
+    ],
+    bones: [{x:3350,y:260},{x:6450,y:260}],
+    carrots: [{x:830,y:200},{x:5650,y:190}],
+    hearts: [{x:2600,y:GY-22},{x:6100,y:GY-22}],
+    planes: [{x:420,y:300},{x:3450,y:290},{x:5450,y:260}],
+    jetskis: [],
+    stars: [{x:7400,y:390},{x:7400,y:330},{x:7400,y:255}],
+  });
+
+  // --- FASE 6: MAR / JET SKI ---
+  L.push({
+    theme: "mar", title: "Fase 6 · Mar / Jet Ski 🚤",
+    width: 7600,
+    grounds: [
+      {x:0,w:800},{x:920,w:700},
+      {x:1740,w:320,water:true},{x:2180,w:900},
+      {x:3240,w:240,water:true},{x:3560,w:900},
+      {x:4560,w:320,water:true},{x:4960,w:1000},{x:6060,w:1540}
+    ],
+    plats: [
+      {x:280,y:355,w:110},{x:520,y:295,w:110},
+      {x:1100,y:350,w:120},{x:1350,y:290,w:120},
+      {x:1780,y:370,w:80},
+      {x:2350,y:355,w:120},{x:2600,y:295,w:120},
+      {x:3280,y:370,w:80},
+      {x:3750,y:350,w:120},{x:4000,y:290,w:120},
+      {x:4600,y:370,w:80},
+      {x:5200,y:350,w:120},{x:5450,y:290,w:120},
+      {x:6300,y:355,w:130},{x:6550,y:295,w:130},{x:6850,y:355,w:120},
+    ],
+    enemies: [
+      {t:"frog", x:550},{t:"walker", x:1150},{t:"cat", x:1450},
+      {t:"walker", x:2400},{t:"car", x:2700, dir:-1},{t:"frog", x:3000},
+      {t:"cat", x:3850},{t:"walker", x:4150},{t:"frog", x:5250},
+      {t:"car", x:5550, dir:-1},{t:"cat", x:5900},{t:"walker", x:6300},
+      {t:"car", x:6650, dir:-1},{t:"frog", x:7000},{t:"cat", x:7300},
+      {t:"flyer", x:1800, y:320},{t:"flyer", x:3300, y:320},{t:"flyer", x:4650, y:320},
+      {t:"flyer", x:5700, y:300},
+    ],
+    foods: [
+      {x:330,y:315},{x:570,y:255},{x:1150,y:310},{x:1400,y:250},
+      {x:1800,y:330},{x:2400,y:315},{x:2650,y:255},
+      {x:3300,y:330},{x:3800,y:310},{x:4050,y:250},
+      {x:4650,y:330},{x:5250,y:310},{x:5500,y:250},
+      {x:6350,y:315},{x:6600,y:255},{x:6900,y:315},{x:7200,y:GY-22},
+    ],
+    bones: [{x:2650,y:255},{x:6600,y:255}],
+    carrots: [{x:4050,y:250},{x:5500,y:250}],
+    hearts: [{x:2800,y:GY-22},{x:6000,y:GY-22}],
+    planes: [],
+    jetskis: [{x:350,y:GY-22},{x:4300,y:GY-22},{x:5300,y:310}],
+    stars: [{x:7400,y:390},{x:7400,y:330},{x:7400,y:255}],
+  });
+
+  // --- FASE 7: LAR DE ADOÇÃ O (chefe) ---
+  L.push({
+    theme: "lar", title: "Fase 7 · Lar de Adoção",
     width: 1600,
     boss: true,
     grounds: [{x:0,w:1600}],
@@ -394,6 +483,7 @@ const P = {
   x: 100, y: GY, vx: 0, vy: 0, w: 46, h: 22,
   face: 1, onGround: false, energy: MAX_ENERGY,
   barkLvl: 0, boostT: 0, inv: 0, biteT: 0,
+  planeT: 0, jetskiT: 0,
   dead: false, deadT: 0,
 };
 
@@ -486,6 +576,9 @@ function inputRight() {
   for (const d of movePtrs.values()) if (d === "R") return true;
   return false;
 }
+function inputJumpHeld() {
+  return !!(keys[" "] || keys["arrowup"] || keys["w"] || touch.J);
+}
 
 // ------------------------- física / helpers -------------------------
 function rects(a, b) {
@@ -502,8 +595,9 @@ function solids() {
 }
 let SOLIDS = [];
 
-function moveEntity(e, dt) {
+function moveEntity(e, dt, opts) {
   const solids = SOLIDS;
+  const noGravity = opts && opts.noGravity;
   // horizontal
   e.x += e.vx * dt;
   for (const s of solids) {
@@ -515,7 +609,7 @@ function moveEntity(e, dt) {
   if (e.x < 0) e.x = 0;
   if (e.x > level.width - e.w) e.x = level.width - e.w;
   // vertical
-  e.vy += GRAV * dt;
+  if (!noGravity) e.vy += GRAV * dt;
   e.y += e.vy * dt;
   e.onGround = false;
   for (const s of solids) {
@@ -538,7 +632,7 @@ function inWater(x, y) {
 
 // ------------------------- ações do player -------------------------
 function tryJump() {
-  if (P.dead) return;
+  if (P.dead || P.planeT > 0) return; // de avião, voa segurando pular
   if (P.onGround) {
     P.vy = JUMP_V;
     P.onGround = false;
@@ -622,6 +716,7 @@ function startLevel(i) {
   lives = Math.max(lives, 1);
   P.x = 100; P.y = GY - P.h; P.vx = 0; P.vy = 0; P.face = 1;
   P.energy = MAX_ENERGY; P.barkLvl = 0; P.boostT = 0; P.inv = 1; P.dead = false; P.biteT = 0;
+  P.planeT = 0; P.jetskiT = 0;
   camX = 0; waves = []; particles = []; floaters = [];
   rebuildLevelActors();
   state = "intro"; introT = 0;
@@ -651,6 +746,8 @@ function rebuildLevelActors() {
   for (const b of level.bones)  pickups.push({ k: "bone", x: b.x, y: b.y, w: 26, h: 16, got: false, ph: Math.random() * 6 });
   for (const c of level.carrots) pickups.push({ k: "carrot", x: c.x, y: c.y, w: 22, h: 20, got: false, ph: Math.random() * 6 });
   for (const h of level.hearts || []) pickups.push({ k: "heart", x: h.x, y: h.y, w: 22, h: 20, got: false, ph: Math.random() * 6 });
+  for (const p of level.planes || []) pickups.push({ k: "plane", x: p.x, y: p.y, w: 30, h: 22, got: false, ph: Math.random() * 6 });
+  for (const j of level.jetskis || []) pickups.push({ k: "jetski", x: j.x, y: j.y, w: 30, h: 20, got: false, ph: Math.random() * 6 });
   stars = level.stars.map((s, i) => ({ x: s.x, y: s.y, got: false, tier: i }));
   if (level.boss) {
     boss = { x: level.bossData.x, y: GY - 56, w: 62, h: 56, vx: 0, vy: 0, hp: 14, maxHp: 14,
@@ -770,7 +867,9 @@ function update(dt) {
 
   // ----- player -----
   if (!P.dead) {
-    const spd = P.boostT > 0 ? BOOST_SPEED : BASE_SPEED;
+    let spd = P.boostT > 0 ? BOOST_SPEED : BASE_SPEED;
+    if (P.planeT > 0) spd = 470;
+    else if (P.jetskiT > 0) spd = 520;
     let ax = 0;
     if (inputLeft()) ax -= 1;
     if (inputRight()) ax += 1;
@@ -785,13 +884,33 @@ function update(dt) {
     P.biteT = Math.max(0, P.biteT - dt);
     P.inv = Math.max(0, P.inv - dt);
     P.boostT = Math.max(0, P.boostT - dt);
+    P.planeT = Math.max(0, P.planeT - dt);
+    P.jetskiT = Math.max(0, P.jetskiT - dt);
     if (P.boostT > 0 && Math.random() < 0.4)
       puff(P.x + (P.face > 0 ? 0 : P.w), P.y + P.h/2, "#ffe066", 1);
+    // de avião: sem gravidade — sobe segurando pular, senão flutua
+    if (P.planeT > 0) {
+      P.vy = inputJumpHeld() ? -330 : P.vy * 0.82;
+      if (Math.random() < 0.4)
+        puff(P.x + (P.face > 0 ? -6 : P.w + 6), P.y + P.h/2, "#ffe9a8", 1);
+    }
+    if (P.jetskiT > 0 && Math.random() < 0.5)
+      puff(P.x + P.w/2, P.y + P.h, "#bdefff", 1);
 
-    moveEntity(P, dt);
+    moveEntity(P, dt, P.planeT > 0 ? { noGravity: true } : undefined);
 
-    // caiu no buraco ou no rio
-    if (P.y > H + 60 || (inWater(P.x + P.w/2, P.y) )) {
+    // de jet ski: flutua na superfície da água (atravessa rios)
+    if (P.jetskiT > 0) {
+      for (const g of level.grounds) {
+        if (g.water && P.x + P.w/2 > g.x && P.x + P.w/2 < g.x + g.w && P.y + P.h >= GY - 4) {
+          P.y = GY - P.h; P.vy = 0; P.onGround = true;
+          break;
+        }
+      }
+    }
+
+    // caiu no buraco ou no rio (de avião / jet ski não morre na água)
+    if (P.y > H + 60 || (inWater(P.x + P.w/2, P.y) && P.planeT <= 0 && P.jetskiT <= 0)) {
       lives--;
       shakeT = 0.4;
       if (lives <= 0) { P.dead = true; P.deadT = 1.2; state = "over"; }
@@ -833,6 +952,14 @@ function update(dt) {
             score += 100;
             floater(p.x, p.y - 20, "vidas cheias! +100", "#ff9ec7");
           }
+        } else if (p.k === "plane") {
+          P.planeT = 9;
+          score += 150;
+          floater(p.x, p.y - 20, "✈️ AVIÃO! Segure pular para voar!", "#7ec8ff");
+        } else if (p.k === "jetski") {
+          P.jetskiT = 9;
+          score += 150;
+          floater(p.x, p.y - 20, "🚤 JET SKI! Atravesse a água!", "#7ec8ff");
         }
         puff(p.x + 10, p.y + 10, "#fff", 5);
       }
@@ -1063,6 +1190,34 @@ function drawGroundDeco(th) {
           ctx.stroke();
         }
         break;
+      case "cloud":
+        if (r % 2 === 0) { // nuvenzinha
+          ctx.fillStyle = "rgba(255,255,255,.9)";
+          ctx.beginPath();
+          ctx.arc(dx + 6, GY - 5, 6, 0, 7); ctx.arc(dx + 14, GY - 6, 5, 0, 7);
+          ctx.fill();
+        } else { // estrelinha
+          drawStar(dx + 6, GY - 7, 5, "#ffd66b");
+        }
+        break;
+      case "beach":
+        if (r % 2 === 0) { // estrela do mar
+          ctx.fillStyle = "#ff9d5c";
+          ctx.beginPath();
+          for (let i = 0; i < 5; i++) {
+            const a = -Math.PI/2 + i * Math.PI*2/5;
+            ctx.lineTo(dx + 6 + Math.cos(a) * 7, GY - 4 + Math.sin(a) * 7);
+            const a2 = a + Math.PI/5;
+            ctx.lineTo(dx + 6 + Math.cos(a2) * 3.5, GY - 4 + Math.sin(a2) * 3.5);
+          }
+          ctx.closePath(); ctx.fill();
+        } else { // concha
+          ctx.fillStyle = "#f2b8c6";
+          ctx.beginPath(); ctx.arc(dx + 6, GY - 3, 6, Math.PI, 0); ctx.fill();
+          ctx.strokeStyle = "#d98aa0"; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(dx + 6, GY - 9); ctx.lineTo(dx + 6, GY - 3); ctx.stroke();
+        }
+        break;
     }
     // segundo item pequeno pra dar mais vida ao chão
     const r2 = (seed * 7 + 11) % 100;
@@ -1170,6 +1325,8 @@ function draw() {
       drawHeart(p.x + 11, y + 11, 10.5 + pul, "#d94f80");
       drawHeart(p.x + 11, y + 11, 8.5 + pul, "#ff7ba6");
     }
+    else if (p.k === "plane") drawPlanePickup(p.x, y);
+    else if (p.k === "jetski") drawJetskiPickup(p.x, y);
     else drawCarrot(p.x, y);
   }
 
@@ -1302,6 +1459,25 @@ function drawDecos(th) {
         ctx.closePath(); ctx.fill();
         drawHeart(x + 95, GY - 108, 12, "#ff6b9e");
         break;
+      case "cloud":
+        ctx.fillStyle = "rgba(255,255,255,.95)";
+        ctx.beginPath();
+        ctx.arc(x + 40, GY - 90, 26, 0, 7); ctx.arc(x + 70, GY - 102, 30, 0, 7);
+        ctx.arc(x + 100, GY - 88, 24, 0, 7); ctx.fill();
+        ctx.fillStyle = "#ffd66b";
+        ctx.beginPath(); ctx.arc(x + 160, GY - 110, 20, 0, 7); ctx.fill();
+        break;
+      case "beach":
+        ctx.strokeStyle = "#8a6a3b"; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(x + 40, GY); ctx.quadraticCurveTo(x + 50, GY - 60, x + 70, GY - 85); ctx.stroke();
+        ctx.strokeStyle = "#3f9e4f"; ctx.lineWidth = 4;
+        for (let i = 0; i < 5; i++) {
+          ctx.beginPath(); ctx.moveTo(x + 70, GY - 85);
+          ctx.quadraticCurveTo(x + 70 + (i - 2) * 26, GY - 110, x + 70 + (i - 2) * 34, GY - 118); ctx.stroke();
+        }
+        ctx.fillStyle = "#ff6b6b";
+        ctx.beginPath(); ctx.arc(x + 140, GY - 70, 22, Math.PI, 0); ctx.fill();
+        break;
     }
   }
 }
@@ -1317,6 +1493,28 @@ function drawMel() {
   ctx.save();
   if (P.inv > 0 && Math.floor(time * 12) % 2 === 0) ctx.globalAlpha = 0.4;
   if (P.boostT > 0) { ctx.shadowColor = "#ffd66b"; ctx.shadowBlur = 14; }
+
+  // ---- veículo do power-up (avião / jet ski) ----
+  if (P.planeT > 0) {
+    ctx.fillStyle = "#4da3e8";
+    roundRect(x - 8, yy + 17, w + 16, 8, 4); ctx.fill();
+    ctx.fillStyle = "#2b7fc4";
+    ctx.fillRect(x + w/2 - 14, yy + 12, 28, 6);
+    const spin = Math.sin(time * 30) * 7;
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(f > 0 ? x + w + 6 : x - 6, yy + 21);
+    ctx.lineTo(f > 0 ? x + w + 6 : x - 6, yy + 21 + spin);
+    ctx.stroke();
+  } else if (P.jetskiT > 0) {
+    ctx.fillStyle = "#e74c3c";
+    ctx.beginPath();
+    ctx.moveTo(x - 6, yy + 22); ctx.lineTo(x + w + 6, yy + 22);
+    ctx.lineTo(x + w - 2, yy + 29); ctx.lineTo(x + 2, yy + 29);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#2b7fc4";
+    roundRect(x + w/2 - 6, yy + 16, 12, 6, 3); ctx.fill();
+  }
 
   // ---- rabo (abanando) ----
   const wag = Math.sin(time * 12) * 5;
@@ -1660,6 +1858,37 @@ function drawCarrot(x, y) {
   ctx.fillRect(x, y, 4, 5); ctx.fillRect(x + 4, y - 2, 3, 6);
 }
 
+function drawPlanePickup(x, y) {
+  ctx.save();
+  ctx.shadowColor = "#7ec8ff"; ctx.shadowBlur = 14;
+  ctx.fillStyle = "#4da3e8";
+  roundRect(x + 2, y + 6, 26, 9, 4); ctx.fill();
+  ctx.fillStyle = "#2b7fc4";
+  ctx.fillRect(x + 8, y + 1, 14, 6);
+  ctx.fillStyle = "#fff";
+  ctx.font = "20px system-ui"; ctx.textAlign = "center";
+  ctx.fillText("✈️", x + 15, y + 13);
+  ctx.restore();
+  ctx.textAlign = "left";
+}
+
+function drawJetskiPickup(x, y) {
+  ctx.save();
+  ctx.shadowColor = "#7ec8ff"; ctx.shadowBlur = 14;
+  ctx.fillStyle = "#e74c3c";
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y + 12); ctx.lineTo(x + 28, y + 12);
+  ctx.lineTo(x + 24, y + 19); ctx.lineTo(x + 6, y + 19);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#2b7fc4";
+  roundRect(x + 10, y + 5, 10, 8, 3); ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.font = "20px system-ui"; ctx.textAlign = "center";
+  ctx.fillText("🚤", x + 15, y + 11);
+  ctx.restore();
+  ctx.textAlign = "left";
+}
+
 function drawStar(x, y, r, color, glow) {
   ctx.save();
   if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 16; }
@@ -1718,9 +1947,13 @@ function drawHUD() {
   ctx.fillStyle = "#ffd66b";
   ctx.fillText(level ? level.title : "", W - 20, 56);
   // poderes
-  if (P.barkLvl > 0 || P.boostT > 0) {
+  if (P.barkLvl > 0 || P.boostT > 0 || P.planeT > 0 || P.jetskiT > 0) {
     ctx.fillStyle = "#8ef08e";
-    ctx.fillText((P.barkLvl > 0 ? "📢x" + (P.barkLvl + 1) + " " : "") + (P.boostT > 0 ? "🥕" + Math.ceil(P.boostT) + "s" : ""), W - 20, 66);
+    ctx.fillText(
+      (P.barkLvl > 0 ? "📢x" + (P.barkLvl + 1) + " " : "") +
+      (P.boostT > 0 ? "🥕" + Math.ceil(P.boostT) + "s " : "") +
+      (P.planeT > 0 ? "✈️ " + Math.ceil(P.planeT) + "s " : "") +
+      (P.jetskiT > 0 ? "🚤 " + Math.ceil(P.jetskiT) + "s" : ""), W - 20, 66);
   }
   ctx.textAlign = "left";
 
@@ -1750,6 +1983,12 @@ function drawIntro() {
   if (level.boss) {
     ctx.fillText("Os cachorrinhos do mal bloqueiam as adoções!", W/2, H/2 + 10);
     ctx.fillText("Use latidos fortes 📢 e mordidas 🦴 para vencer o chefe!", W/2, H/2 + 42);
+  } else if (level.theme === "ceu") {
+    ctx.fillText("Pegue o ✈️ AVIÃO para voar entre as nuvens! Segure pular para subir.", W/2, H/2 + 10);
+    ctx.fillText("... e pule na ESTRELA mais alta possível no final! ⭐", W/2, H/2 + 42);
+  } else if (level.theme === "mar") {
+    ctx.fillText("Pegue o 🚤 JET SKI para atravessar a água sem afundar!", W/2, H/2 + 10);
+    ctx.fillText("... e pule na ESTRELA mais alta possível no final! ⭐", W/2, H/2 + 42);
   } else {
     ctx.fillText("Colete comida ⚡, desvie de rios e buracos...", W/2, H/2 + 10);
     ctx.fillText("... e pule na ESTRELA mais alta possível no final! ⭐", W/2, H/2 + 42);
@@ -2003,7 +2242,7 @@ const panel = document.getElementById("panel");
 function showMenu() {
   state = "menu";
   overlay.classList.remove("hidden");
-  const lvIcons = ["🌲", "🛣️", "🏠", "🏙️", "🏆"];
+  const lvIcons = ["🌲", "🛣️", "🏠", "🏙️", "✈️", "🚤", "🏆"];
   let btns = "";
   for (let i = 0; i < LEVELS.length; i++) {
     const locked = i > unlocked;
@@ -2025,6 +2264,7 @@ function showMenu() {
        andar pra esquerda, na metade <b>direita</b> pra andar pra direita —
        swipe rápido pra cima = pular, botões <b>🦴</b> <b>📢</b></p>
     <p class="small">🦴 osso = latido turbinado · 🥕 cenoura = turbo ·
+       ✈️ avião = voa por 9s (segure pular para subir) · 🚤 jet ski = atravessa a água por 9s ·
        🍖 comida = energia · ❤️ coração = +1 vida · ⭐ no fim da fase: quanto
        mais alto, mais pontos!<br><b>Bônus:</b> a cada 10 inimigos eliminados você ganha +1 vida!</p>
     <h2>Escolha a fase</h2>

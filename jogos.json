@@ -14,7 +14,7 @@
     "id": "mel-exploradora",
     "dificuldade": 3,
     "nome": "Mel Exploradora",
-    "descricao": "A Mel, uma salsichinha cor de mel, está sozinha no mundo! 🐶 Explore 5 cenários estilo Mario — floresta, beira de estrada, bairro e cidade — desviando de buracos e rios, comendo comida pra ganhar energia ⚡ e usando seus poderes: morder 🦴 e latir 📢 (o osso turbin o latido, a cenoura dá turbo!). No fim da fase, pule na estrela mais alta pra valer mais pontos. E no lar de adoção, enfrente o chefe final: o cachorrinho do mal que não deixa ninguém ser adotado! 🩷",
+    "descricao": "A Mel, uma salsichinha cor de mel, está sozinha no mundo! 🐶 Explore 7 cenários estilo Mario — floresta, beira de estrada, bairro, cidade, céu de avião ✈️, mar de jet ski 🚤 e o lar de adoção — desviando de buracos e rios, comendo comida pra ganhar energia ⚡ e usando seus poderes: morder 🦴 e latir 📢 (o osso turbina o latido, a cenoura dá turbo!). No fim da fase, pule na estrela mais alta pra valer mais pontos. E no lar de adoção, enfrente o chefe final: o cachorrinho do mal que não deixa ninguém ser adotado! 🩷",
     "categorias": [
       "Plataforma",
       "Aventura",
@@ -58,7 +58,7 @@
     "id": "tetris",
     "dificuldade": 3,
     "nome": "Tetris",
-    "descricao": "O rei dos clássicos! Encaixe as peças coloridas e complete linhas para pontuar. 1 linha = 40 pts, 2 = 100, 3 = 300 e o famoso Tetris = 1200 (tudo multiplicado pelo nível)! A cada 10 linhas você sobe de nível e fica mais rápido.",
+    "descricao": "O rei dos clássicos, agora com 4 variações! 🧱 Clássico (7-bag), ⚡ Turbo (peças rápidas e pontos ×2), 🎲 Caos (sem bag e sem fantasma, ×1,5) e 🪞 Espelhado (controles e tabuleiro invertidos). Encaixe as peças coloridas e complete linhas: 1 linha = 40 pts, 2 = 100, 3 = 300 e o famoso Tetris = 1200 (tudo multiplicado pelo nível e pela variação)! Recorde separado para cada variação.",
     "categorias": [
       "Clássicos",
       "Arcade",
