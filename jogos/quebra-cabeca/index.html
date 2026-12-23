@@ -42,6 +42,30 @@
 
   .sub { color: #b8a8e8; font-size: 0.85rem; margin-bottom: 10px; text-align: center; }
 
+  .hidden { display: none !important; }
+
+  /* ---- Menu inicial (escolha antes de jogar) ---- */
+  .menu {
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 560px;
+  }
+  .controles { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+  .grupo { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+  .grupo-label {
+    font-size: 0.72rem; color: #b8a8e8;
+    text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700;
+  }
+  .resumo-selecao { color: #b8a8e8; font-size: 0.95rem; margin: 18px 0 12px; text-align: center; }
+  .resumo-selecao b { color: var(--texto); }
+  .menu-dica { color: #8d7bc0; font-size: 0.85rem; margin-top: 14px; text-align: center; line-height: 1.5; }
+  .btn-comecar { font-size: 1.1rem; padding: 14px 40px; box-shadow: 0 4px 0 #3b1d78, 0 6px 18px rgba(124,58,237,0.35); }
+  .btn-comecar:active { transform: translateY(3px); box-shadow: 0 1px 0 #3b1d78; }
+  #jogo { display: flex; flex-direction: column; align-items: center; width: 100%; }
+
   /* ---- Placar ---- */
   .placar { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; justify-content: center; }
   .placar .caixa {
@@ -179,25 +203,40 @@
 </head>
 <body>
 
-<h1>🧩 Quebra-Cabeça</h1>
-<p class="sub">Troque as peças de lugar e monte a imagem!</p>
+<div class="menu" id="menu">
+  <h1>🧩 Quebra-Cabeça</h1>
+  <p class="sub">Troque as peças de lugar e monte a imagem!<br>Escolha como quer jogar:</p>
 
+  <div class="controles">
+    <div class="grupo">
+      <span class="grupo-label">🎚️ Dificuldade</span>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="grupo">
+      <span class="grupo-label">🖼️ Imagem</span>
+      <div class="galeria-wrap" style="margin-bottom:0">
+        <div class="galeria-label">Escolha uma das 20 imagens:</div>
+        <div class="galeria" id="galeria"></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="resumo-selecao" id="resumo-selecao"></p>
+  <button class="btn principal btn-comecar" id="btn-comecar">▶ Começar</button>
+  <p class="menu-dica">💡 Arraste uma peça para cima de outra — ou toque em duas peças —<br>para trocar de lugar. Peças no lugar certo brilham em verde!</p>
+</div>
+
+<div id="jogo" class="hidden">
 <div class="placar">
   <div class="caixa"><div class="rotulo">⏱ Tempo</div><div class="valor" id="tempo">0:00</div></div>
   <div class="caixa"><div class="rotulo">🎯 Jogadas</div><div class="valor" id="jogadas">0</div></div>
   <div class="caixa"><div class="rotulo">🏆 Recorde</div><div class="valor" id="recorde">—</div></div>
 </div>
 
-<div class="chips" id="chips"></div>
-
-<div class="galeria-wrap">
-  <div class="galeria-label">Escolha uma das 20 imagens:</div>
-  <div class="galeria" id="galeria"></div>
-</div>
-
 <div class="acoes">
   <button class="btn principal" id="btn-novo">🔄 Novo Jogo</button>
   <button class="btn" id="btn-ref" aria-pressed="true">🖼️ Referência</button>
+  <button class="btn" id="btn-menu">🏠 Menu</button>
 </div>
 
 <div class="stage" id="stage">
@@ -212,11 +251,13 @@
     <div class="botoes">
       <button class="btn principal" id="btn-reencontrar">🔄 Novamente</button>
       <button class="btn verde" id="btn-proxima">➡️ Próxima Imagem</button>
+      <button class="btn" id="btn-menu-vitoria">⚙️ Trocar dificuldade / imagem</button>
     </div>
   </div>
 </div>
 
 <p class="dica">💡 Arraste uma peça para cima de outra — ou toque em duas peças — para trocar de lugar. Peças no lugar certo brilham em verde!</p>
+</div>
 
 <script>
 "use strict";
@@ -604,8 +645,19 @@ const cenaCanvases = CENAS.map(c=>{
 /* ============================================================
    ESTADO DO JOGO
    ============================================================ */
-let nivel = 3;          // grade
-let imgIdx = 0;         // cena atual
+function lerPref(chave, valido) {
+  try {
+    const v = localStorage.getItem(chave);
+    return (v !== null && valido.includes(Number(v))) ? Number(v) : null;
+  } catch (e) { return null; }
+}
+function salvarPref(chave, valor) {
+  try { localStorage.setItem(chave, String(valor)); } catch (e) {}
+}
+
+let nivel = lerPref("quebra-cabeca-nivel", NIVEIS.map(l => l.id)) ?? 3; // grade
+let imgIdx = lerPref("quebra-cabeca-imagem", CENAS.map((_, i) => i)) ?? 0; // cena atual
+let iniciado = false; // partida em andamento (tabuleiro montado)
 let pos = [];           // pos[célula] = índice da peça
 let pecas = [];         // canvases das peças
 let jogadas = 0;
@@ -636,6 +688,7 @@ function layout(){
 }
 
 function novoJogo(){
+  iniciado = true;
   const n = nivel, N = n*n;
   const src = cenaCanvases[imgIdx];
   const pw = S/n;
@@ -909,10 +962,12 @@ NIVEIS.forEach(niv=>{
   b.className = "chip";
   b.innerHTML = niv.rot+"<small>"+niv.desc+"</small>";
   b.onclick = () => {
+    if (nivel === niv.id) return;
     nivel = niv.id;
+    salvarPref("quebra-cabeca-nivel", nivel);
     document.querySelectorAll(".chip").forEach(c=>c.classList.remove("ativo"));
     b.classList.add("ativo");
-    novoJogo();
+    atualizarResumo();
   };
   chipsEl.appendChild(b);
 });
@@ -931,14 +986,44 @@ CENAS.forEach((cena,i)=>{
   nome.textContent = cena.nome;
   div.appendChild(nome);
   div.onclick = () => {
+    if (imgIdx === i) return;
     imgIdx = i;
+    salvarPref("quebra-cabeca-imagem", imgIdx);
     document.querySelectorAll(".thumb").forEach(t=>t.classList.remove("ativo"));
     div.classList.add("ativo");
-    novoJogo();
+    atualizarResumo();
   };
   galeriaEl.appendChild(div);
 });
 
+function atualizarResumo() {
+  const niv = NIVEIS.find(l => l.id === nivel);
+  let texto = "<b>" + niv.rot + "</b> (" + niv.desc + ") • <b>" + CENAS[imgIdx].nome + "</b>";
+  try {
+    const r = localStorage.getItem(chaveRecorde());
+    if (r) texto += " • Recorde: " + JSON.parse(r).j + " jogadas";
+  } catch (e) {}
+  document.getElementById("resumo-selecao").innerHTML = texto;
+}
+
+function iniciarJogo() {
+  document.getElementById("menu").classList.add("hidden");
+  document.getElementById("jogo").classList.remove("hidden");
+  layout();
+  novoJogo();
+}
+function voltarMenu() {
+  terminado = true; // congela o relógio da partida abandonada
+  iniciado = false;
+  document.getElementById("vitoria").classList.remove("mostra");
+  document.getElementById("jogo").classList.add("hidden");
+  document.getElementById("menu").classList.remove("hidden");
+  atualizarResumo();
+}
+
+document.getElementById("btn-comecar").onclick = iniciarJogo;
+document.getElementById("btn-menu").onclick = voltarMenu;
+document.getElementById("btn-menu-vitoria").onclick = voltarMenu;
 document.getElementById("btn-novo").onclick = novoJogo;
 document.getElementById("btn-ref").onclick = (e) => {
   mostrarRef = !mostrarRef;
@@ -948,11 +1033,12 @@ document.getElementById("btn-ref").onclick = (e) => {
 document.getElementById("btn-reencontrar").onclick = novoJogo;
 document.getElementById("btn-proxima").onclick = () => {
   imgIdx = (imgIdx+1)%CENAS.length;
+  salvarPref("quebra-cabeca-imagem", imgIdx);
   document.querySelectorAll(".thumb").forEach((t,i)=>t.classList.toggle("ativo", i===imgIdx));
   novoJogo();
 };
 
-window.addEventListener("resize", () => { layout(); regenerarPecas(); });
+window.addEventListener("resize", () => { layout(); if (iniciado) regenerarPecas(); });
 
 function regenerarPecas(){
   const n = nivel, N = n*n;
@@ -969,12 +1055,12 @@ function regenerarPecas(){
   desenha();
 }
 
-/* ---- Início ---- */
+/* ---- Início: só o menu; o jogo começa no "▶ Começar" ---- */
 const initIdx = NIVEIS.findIndex(l=>l.id===nivel);
-chipsEl.children[initIdx].classList.add("ativo");
-galeriaEl.children[0].classList.add("ativo");
+if (chipsEl.children[initIdx]) chipsEl.children[initIdx].classList.add("ativo");
+if (galeriaEl.children[imgIdx]) galeriaEl.children[imgIdx].classList.add("ativo");
 layout();
-novoJogo();
+atualizarResumo();
 </script>
 </body>
 </html>
