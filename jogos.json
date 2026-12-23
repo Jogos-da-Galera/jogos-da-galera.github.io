@@ -112,9 +112,9 @@
   },
   {
     "id": "horta-invadida",
-    "dificuldade": 3,
+    "dificuldade": 2,
     "nome": "Horta Invadida",
-    "descricao": "Os bichinhos invadiram a horta! 🐌🦗🐜 Defenda as plantinhas no clássico estilo Space Invaders: mova o fazendeiro com as setas/WASD, lance sementes com o espaço e elimine caramujos, grilos e formigas antes que eles cheguem às suas couves. Sobreviva aos níveis cada vez mais rápidos!",
+    "descricao": "Os bichinhos invadiram a horta! 🐌🦗🐜 Defenda as plantinhas no clássico estilo Space Invaders: mova o fazendeiro com as setas/WASD, lance sementes com o espaço e elimine caramujos, grilos e formigas antes que eles cheguem às suas couves. Colete power-ups que caem dos bichinhos: ⚡ tiro rápido, 🔱 tiro triplo, 🛡️ invencibilidade e ❤️ vidas extras!",
     "categorias": [
       "Clássicos",
       "Arcade",
