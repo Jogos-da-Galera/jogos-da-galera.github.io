@@ -42,6 +42,24 @@
 
   .sub { color: #b8a8e8; font-size: 0.95rem; margin-bottom: 14px; text-align: center; }
 
+  /* ---- Menu inicial (escolha antes de jogar) ---- */
+  /* margin:auto centraliza quando cabe e permite rolar quando não cabe */
+  .menu {
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .menu-dica { color: #8d7bc0; font-size: 0.85rem; margin-top: 14px; text-align: center; line-height: 1.5; }
+
+  .resumo-selecao { color: #b8a8e8; font-size: 0.95rem; margin: 18px 0 12px; text-align: center; }
+  .resumo-selecao b { color: var(--texto); }
+
+  #jogo { display: flex; flex-direction: column; align-items: center; width: 100%; }
+
   /* ---- Controles: modo, dificuldade e tema ---- */
   .controles {
     display: flex;
@@ -192,14 +210,15 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 10px;
-    width: min(92vw, 420px);
+    /* o teto em vh deixa o placar + botões caberem na tela sem rolar */
+    width: min(92vw, 440px, 60vh);
     perspective: 900px;
   }
 
   #tabuleiro.cols-6 {
     grid-template-columns: repeat(6, 1fr);
     gap: 8px;
-    width: min(94vw, 540px);
+    width: min(94vw, 560px, 58vh);
   }
 
   .carta {
@@ -255,7 +274,14 @@
   }
 
   /* ---- Botões ---- */
-  .acoes { margin-top: 16px; display: flex; gap: 10px; }
+  .acoes { margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+  .btn-comecar {
+    font-size: 1.1rem;
+    padding: 14px 40px;
+    box-shadow: 0 4px 0 #3b1d78, 0 6px 18px rgba(124, 58, 237, 0.35);
+  }
+  .btn-comecar:active { transform: translateY(3px); box-shadow: 0 1px 0 #3b1d78; }
 
   .btn {
     font: inherit;
@@ -325,24 +351,31 @@
 </head>
 <body>
 
-<h1>🧠 Memória de Emojis</h1>
-<p class="sub" id="sub">Vire dois cartões e encontre os pares!</p>
+<div class="menu" id="menu">
+  <h1>🧠 Memória de Emojis</h1>
+  <p class="sub">Vire dois cartões e encontre os pares!<br>Escolha como quer jogar:</p>
 
-<div class="controles">
-  <div class="grupo">
-    <span class="grupo-label">🎮 Modo</span>
-    <div class="chips" id="modos"></div>
+  <div class="controles">
+    <div class="grupo">
+      <span class="grupo-label">🎮 Modo</span>
+      <div class="chips" id="modos"></div>
+    </div>
+    <div class="grupo">
+      <span class="grupo-label">🎚️ Dificuldade</span>
+      <div class="chips" id="dificuldades"></div>
+    </div>
+    <div class="grupo">
+      <span class="grupo-label">🃏 Tema</span>
+      <div class="temas" id="temas"></div>
+    </div>
   </div>
-  <div class="grupo">
-    <span class="grupo-label">🎚️ Dificuldade</span>
-    <div class="chips" id="dificuldades"></div>
-  </div>
-  <div class="grupo">
-    <span class="grupo-label">🃏 Tema</span>
-    <div class="temas" id="temas"></div>
-  </div>
+
+  <p class="resumo-selecao" id="resumo-selecao"></p>
+  <button class="btn btn-comecar" id="btn-comecar">▶ Começar</button>
+  <p class="menu-dica">💡 No modo 2 jogadores, quem acha o par joga de novo —<br>e quem tiver mais pares no fim vence!</p>
 </div>
 
+<div id="jogo" class="hidden">
 <!-- Placar solo -->
 <div class="placar" id="placar-solo">
   <div class="caixa">
@@ -383,6 +416,8 @@
 
 <div class="acoes">
   <button class="btn" id="btn-reiniciar">🔄 Reiniciar</button>
+  <button class="btn ghost" id="btn-menu">🏠 Menu</button>
+</div>
 </div>
 
 <div id="overlay">
@@ -463,8 +498,10 @@
   var modoAtual = lerPref(MODO_KEY, MODOS.map(function (m) { return m.id; })) || 'solo';
   var nivelAtual = NIVEIS.filter(function (n) { return n.id === lerPref(NIVEL_KEY, NIVEIS.map(function (x) { return x.id; })); })[0] || NIVEIS[2];
 
+  var menuEl = document.getElementById('menu');
+  var jogoEl = document.getElementById('jogo');
+  var resumoEl = document.getElementById('resumo-selecao');
   var tabuleiroEl = document.getElementById('tabuleiro');
-  var subEl = document.getElementById('sub');
   var modosEl = document.getElementById('modos');
   var dificuldadesEl = document.getElementById('dificuldades');
   var temasEl = document.getElementById('temas');
@@ -486,6 +523,7 @@
   var resultadoEl = document.getElementById('resultado');
   var novoRecordeEl = document.getElementById('novo-recorde');
 
+  var partidaId = 0; // invalida timeouts de partidas antigas ao voltar ao menu
   var primeiro = null;
   var bloqueado = false;
   var terminado = false;
@@ -565,7 +603,7 @@
         salvarPref(MODO_KEY, m.id);
         if (m.id === 'duelo') vitoriasSessao = { j1: 0, j2: 0, empates: 0 };
         criarChipsModo();
-        iniciar();
+        atualizarResumo();
       });
       modosEl.appendChild(chip);
     });
@@ -582,7 +620,7 @@
         nivelAtual = n;
         salvarPref(NIVEL_KEY, n.id);
         criarChipsDificuldade();
-        iniciar();
+        atualizarResumo();
       });
       dificuldadesEl.appendChild(chip);
     });
@@ -599,13 +637,43 @@
         deckAtual = id;
         salvarPref(DECK_KEY, id);
         criarTemaChips();
-        iniciar();
+        atualizarResumo();
       });
       temasEl.appendChild(chip);
     });
   }
 
+  function atualizarResumo() {
+    var modo = MODOS.filter(function (m) { return m.id === modoAtual; })[0];
+    var texto = '<b>' + modo.rot + '</b> • <b>' + nivelAtual.rot + '</b> (' + nivelAtual.pares + ' pares) • <b>' + DECKS[deckAtual].icone + ' ' + DECKS[deckAtual].nome + '</b>';
+    if (modoAtual === 'solo') {
+      var r = lerRecorde(nivelAtual.pares);
+      if (r !== null) texto += ' • Recorde: ' + r + ' tentativas';
+    }
+    resumoEl.innerHTML = texto;
+  }
+
+  function iniciarJogo() {
+    menuEl.classList.add('hidden');
+    jogoEl.classList.remove('hidden');
+    iniciar();
+  }
+
+  function voltarMenu() {
+    partidaId++; // cancela qualquer timeout da partida em andamento
+    primeiro = null;
+    bloqueado = false;
+    terminado = false;
+    statusEspecial = null;
+    overlay.classList.remove('mostra');
+    jogoEl.classList.add('hidden');
+    menuEl.classList.remove('hidden');
+    tabuleiroEl.innerHTML = '';
+    atualizarResumo();
+  }
+
   function iniciar() {
+    partidaId++;
     overlay.classList.remove('mostra');
     primeiro = null;
     bloqueado = false;
@@ -620,10 +688,6 @@
     placarSoloEl.classList.toggle('hidden', modoAtual === 'duelo');
     placarDueloEl.classList.toggle('hidden', modoAtual !== 'duelo');
     sessaoEl.classList.toggle('hidden', modoAtual !== 'duelo');
-
-    subEl.textContent = modoAtual === 'duelo'
-      ? '👥 2 jogadores: vire dois cartões — quem achar o par joga de novo! (' + nivelAtual.pares + ' pares)'
-      : 'Vire dois cartões e encontre os ' + nivelAtual.pares + ' pares!';
 
     // usa só os primeiros `pares` emojis do tema (baralhos têm 18)
     var emojis = DECKS[deckAtual].emojis.slice(0, nivelAtual.pares);
@@ -663,12 +727,14 @@
     var par1 = primeiro;
     primeiro = null;
     bloqueado = true;
+    var idPartida = partidaId;
 
     if (par1.dataset.emoji === carta.dataset.emoji) {
       paresEncontrados++;
       if (modoAtual === 'duelo') paresPorJogador[jogadorAtual]++;
       atualizarPlacar();
       setTimeout(function () {
+        if (idPartida !== partidaId) return;
         par1.classList.add('pareada');
         carta.classList.add('pareada');
         par1.style.pointerEvents = 'none';
@@ -683,6 +749,7 @@
     } else {
       atualizarPlacar();
       setTimeout(function () {
+        if (idPartida !== partidaId) return;
         par1.classList.remove('virada');
         carta.classList.remove('virada');
         bloqueado = false;
@@ -736,16 +803,16 @@
     overlay.classList.add('mostra');
   }
 
+  document.getElementById('btn-comecar').addEventListener('click', iniciarJogo);
   document.getElementById('btn-reiniciar').addEventListener('click', iniciar);
   document.getElementById('btn-jogar').addEventListener('click', iniciar);
-  document.getElementById('btn-config').addEventListener('click', function () {
-    overlay.classList.remove('mostra');
-  });
+  document.getElementById('btn-menu').addEventListener('click', voltarMenu);
+  document.getElementById('btn-config').addEventListener('click', voltarMenu);
 
   criarChipsModo();
   criarChipsDificuldade();
   criarTemaChips();
-  iniciar();
+  atualizarResumo();
 })();
 </script>
 
