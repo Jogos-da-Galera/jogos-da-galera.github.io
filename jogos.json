@@ -200,7 +200,7 @@
     "id": "sudoku",
     "dificuldade": 3,
     "nome": "Sudoku",
-    "descricao": "O clássico dos números! 🧩 Preencha o tabuleiro 9×9 sem repetir números na linha, na coluna ou na caixa 3×3. 3 dificuldades (😊 😎 🤯), 3 dicas por partida, erros destacados, timer e recorde de tempo por dificuldade. Jogue com teclado (números, setas, H p/ dica) ou toque — suporta swipe!",
+    "descricao": "O clássico dos números! 🧩 Preencha o tabuleiro 9×9 sem repetir números na linha, na coluna ou na caixa 3×3 — todo tabuleiro tem solução única! 4 dificuldades (🌟 😊 😎 🤯), dicas limitadas, anotações (✏️), desfazer, pausa e erros destacados. Timer e recorde de tempo por dificuldade. Jogue com teclado (números, setas, N p/ anotações, H p/ dica, Ctrl+Z p/ desfazer) ou toque — suporta swipe!",
     "categorias": [
       "Puzzle",
       "Casual",

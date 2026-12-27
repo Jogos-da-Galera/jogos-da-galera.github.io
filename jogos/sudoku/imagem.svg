@@ -39,8 +39,8 @@
   <!-- texto -->
   <g font-family="Segoe UI, Arial, sans-serif" text-anchor="middle">
     <text x="310" y="120" font-size="44" font-weight="800" fill="url(#glow)">SUDOKU</text>
-    <text x="310" y="158" font-size="18" fill="#9d8fd0">3 dificuldades</text>
-    <text x="310" y="182" font-size="18" fill="#9d8fd0">dicas · timer · recorde</text>
+    <text x="310" y="158" font-size="18" fill="#9d8fd0">4 dificuldades</text>
+    <text x="310" y="182" font-size="18" fill="#9d8fd0">anotações · dicas · timer</text>
   </g>
 
   <!-- numeros flutuantes -->
