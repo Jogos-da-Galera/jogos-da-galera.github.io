@@ -11,6 +11,8 @@
     --cell: #2e2258;
     --cell-selected: #4a3580;
     --cell-same: #3a2c68;
+    --cell-box: #352a5e;
+    --cell-correct: #1f4d3a;
     --line: #443476;
     --line-thick: #7a5fc7;
     --text: #e8e2ff;
@@ -75,6 +77,9 @@
   .cell.given { color: #fff; }
   .cell.user { color: #c9aaff; }
   .cell.error { color: var(--error); background: #4a2340; }
+  .cell.correct { color: var(--good); background: var(--cell-correct); font-weight: 700; }
+  /* destaque suave do bloco 3×3 da célula selecionada (debaixo de .same/.selected) */
+  .cell.box { background: var(--cell-box); }
   .cell.same { background: var(--cell-same); }
   .cell.selected { background: var(--cell-selected); }
   .cell.hint { color: var(--good); }
@@ -178,6 +183,7 @@
     <button class="btn" id="btnErase">⌫ Apagar</button>
     <button class="btn" id="btnHint">💡 Dica</button>
     <div class="diff" id="diff">
+      <button class="btn" data-d="muito-facil" title="Muito fácil: 52 pistas iniciais e dicas ilimitadas">🌟</button>
       <button class="btn" data-d="facil">😊</button>
       <button class="btn active" data-d="medio">😎</button>
       <button class="btn" data-d="dificil">🤯</button>
@@ -197,10 +203,14 @@
 "use strict";
 const SIZE = 9;
 const DIFFS = {
-  facil:   { given: 40, label: "Fácil" },
-  medio:   { given: 32, label: "Médio" },
-  dificil: { given: 27, label: "Difícil" },
+  // Muito fácil: mais pistas iniciais (52) e dicas ilimitadas.
+  "muito-facil": { given: 52, label: "Muito Fácil", hints: Infinity },
+  facil:   { given: 40, label: "Fácil", hints: 4 },
+  medio:   { given: 32, label: "Médio", hints: 3 },
+  dificil: { given: 27, label: "Difícil", hints: 2 },
 };
+const SAVE_KEY = "sudoku-save-v1";
+const hintsMax = () => DIFFS[difficulty].hints;
 let difficulty = "medio";
 let solution = [];   // 81
 let givens = [];     // 81 (0 ou dado)
@@ -225,50 +235,84 @@ function shuffle(a) {
   }
   return a;
 }
-function canPlace(g, pos, v) {
-  const r = (pos / 9) | 0, c = pos % 9;
-  for (let i = 0; i < 9; i++) {
-    if (g[r * 9 + i] === v || g[i * 9 + c] === v) return false;
-  }
+// --- geração do tabuleiro (solução ÚNICA garantida) ---
+// Candidatos de uma célula vazia: valores 1-9 ausentes na linha, coluna e bloco 3×3.
+function candidates(g, pos) {
+  const r = (pos / 9) | 0, c = pos % 9, used = new Set();
+  for (let i = 0; i < 9; i++) { used.add(g[r * 9 + i]); used.add(g[i * 9 + c]); }
   const br = (r / 3 | 0) * 3, bc = (c / 3 | 0) * 3;
-  for (let i = 0; i < 3; i++)
-    for (let j = 0; j < 3; j++)
-      if (g[(br + i) * 9 + bc + j] === v) return false;
-  return true;
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) used.add(g[(br + i) * 9 + bc + j]);
+  return [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((v) => !used.has(v));
 }
-function fillGrid(g) {
-  let pos = -1;
-  for (let i = 0; i < 81; i++) if (g[i] === 0) { pos = i; break; }
+// Célula vazia com menos candidatos (heurística MRV: poda a busca). Retorna
+// {pos:-1} se cheio, {pos:-2} se algum vazio não tem candidato (beco sem saída).
+function pickCell(g) {
+  let best = null;
+  for (let i = 0; i < 81; i++) {
+    if (g[i]) continue;
+    const cs = candidates(g, i);
+    if (!cs.length) return { pos: -2, cands: [] };
+    if (!best || cs.length < best.cands.length) best = { pos: i, cands: cs };
+    if (cs.length === 1) return best;
+  }
+  return best || { pos: -1, cands: [] };
+}
+function fillGrid(g) { // completa um tabuleiro vazio com uma solução válida
+  const { pos, cands } = pickCell(g);
   if (pos === -1) return true;
-  for (const v of shuffle([...Array(9)].map((_, i) => i + 1))) {
-    if (canPlace(g, pos, v)) {
-      g[pos] = v;
-      if (fillGrid(g)) return true;
-      g[pos] = 0;
-    }
+  if (pos === -2) return false;
+  for (const v of shuffle(cands.slice())) {
+    g[pos] = v;
+    if (fillGrid(g)) return true;
+    g[pos] = 0;
   }
   return false;
 }
-function newGame() {
-  solution = new Array(81).fill(0);
-  fillGrid(solution);
-  givens = new Array(81).fill(0);
-  const target = DIFFS[difficulty].given;
-  let placed = 0;
-  for (const pos of shuffle([...Array(81)].map((_, i) => i))) {
-    if (placed >= target) break;
-    givens[pos] = solution[pos];
-    placed++;
+// Conta soluções até `limit` (para 2 já basta saber se a solução é única).
+function countSolutions(g, limit = 2) {
+  const { pos, cands } = pickCell(g);
+  if (pos === -1) return 1;
+  if (pos === -2) return 0;
+  let n = 0;
+  for (const v of cands) {
+    g[pos] = v;
+    n += countSolutions(g, limit - n);
+    g[pos] = 0;
+    if (n >= limit) return n;
   }
+  return n;
+}
+// Remove pistas uma a uma (ordem embaralhada), desfazendo a remoção sempre
+// que a solução deixar de ser única — assim o quebra-cabeça tem exatamente
+// uma solução (o verde/dica/vitória contra `solution` passam a ser justos).
+// `target` é só uma meta: se a unicidade impedir remover mais, sobram mais pistas.
+function generatePuzzle(target) {
+  const sol = new Array(81).fill(0);
+  fillGrid(sol);
+  const puzzle = sol.slice();
+  let remaining = 81;
+  for (const pos of shuffle([...Array(81)].map((_, i) => i))) {
+    if (remaining <= target) break;
+    const backup = puzzle[pos];
+    puzzle[pos] = 0;
+    if (countSolutions(puzzle.slice(), 2) !== 1) puzzle[pos] = backup;
+    else remaining--;
+  }
+  return { solution: sol, givens: puzzle };
+}
+function newGame() {
+  ({ solution, givens } = generatePuzzle(DIFFS[difficulty].given));
   board = givens.slice();
   hintsUsed = new Array(81).fill(false);
   selected = -1;
   elapsed = 0;
-  hintsEl.textContent = "3";
+  updateHintsLabel();
   playing = true;
   overlayEl.classList.remove("show");
   updateBestLabel();
+  timerEl.textContent = fmtTime(elapsed);
   render();
+  saveGame();
   startTimer();
 }
 function startTimer() {
@@ -277,7 +321,48 @@ function startTimer() {
     if (!playing) return;
     elapsed++;
     timerEl.textContent = fmtTime(elapsed);
+    saveGame(); // mantém o tempo salvo se fechar/recarregar a aba
   }, 1000);
+}
+// --- salvamento: continua de onde parou ao voltar ---
+function saveGame() {
+  if (!playing || !solution.length) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      difficulty, solution, givens, board, hintsUsed, elapsed, selected,
+    }));
+  } catch (e) { /* armazenamento indisponível: segue sem salvar */ }
+}
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+function loadSave() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!s || !DIFFS[s.difficulty] || !Array.isArray(s.solution) || s.solution.length !== 81
+        || !Array.isArray(s.givens) || s.givens.length !== 81
+        || !Array.isArray(s.board) || s.board.length !== 81
+        || !Array.isArray(s.hintsUsed) || s.hintsUsed.length !== 81) return false;
+    if (s.board.every((v, i) => v === s.solution[i])) return false; // já venceu
+    difficulty = s.difficulty;
+    solution = s.solution; givens = s.givens; board = s.board;
+    hintsUsed = s.hintsUsed; elapsed = +s.elapsed || 0;
+    selected = Number.isInteger(s.selected) ? s.selected : -1;
+    playing = true;
+    overlayEl.classList.remove("show");
+    syncDiffButtons();
+    updateHintsLabel();
+    updateBestLabel();
+    timerEl.textContent = fmtTime(elapsed);
+    render();
+    startTimer();
+    return true;
+  } catch (e) { return false; }
+}
+function syncDiffButtons() {
+  for (const x of document.querySelectorAll("#diff .btn"))
+    x.classList.toggle("active", x.dataset.d === difficulty);
+}
+function updateHintsLabel() {
+  hintsEl.textContent = hintsMax() === Infinity ? "∞" : Math.max(0, hintsMax() - countHints());
 }
 function fmtTime(s) {
   const m = (s / 60 | 0).toString().padStart(2, "0");
@@ -293,8 +378,21 @@ function updateBestLabel() {
   bestEl.textContent = b === null ? "—" : fmtTime(b);
 }
 function isGiven(i) { return givens[i] !== 0; }
+// conflito = outro número igual na mesma linha, coluna ou bloco 3×3 (exclui a própria célula)
+function hasConflict(i) {
+  const v = board[i]; if (!v) return false;
+  const r = (i / 9) | 0, c = i % 9;
+  for (let k = 0; k < 9; k++)
+    if ((k !== c && board[r * 9 + k] === v) || (k !== r && board[k * 9 + c] === v)) return true;
+  const br = (r / 3 | 0) * 3, bc = (c / 3 | 0) * 3;
+  for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++)
+    if ((br + a) * 9 + bc + b !== i && board[(br + a) * 9 + bc + b] === v) return true;
+  return false;
+}
 function render() {
   const selectedVal = selected >= 0 ? board[selected] : 0;
+  const selR = selected >= 0 ? (selected / 9) | 0 : -1;
+  const selC = selected >= 0 ? selected % 9 : -1;
   let html = "";
   for (let r = 0; r < 9; r++) {
     for (let c = 0; c < 9; c++) {
@@ -302,8 +400,12 @@ function render() {
       const v = board[i];
       let cls = "cell";
       if (isGiven(i)) cls += " given";
-      else if (v) cls += " user" + (hintsUsed[i] ? " hint" : "");
-      if (v && !isGiven(i) && !canPlace(board, i, v)) cls += " error";
+      else if (v) cls += " user";
+      // número digitado na posição certa (conferido com a solução) = verde
+      if (v && !isGiven(i) && v === solution[i]) cls += " correct";
+      else if (v && !isGiven(i) && hasConflict(i)) cls += " error";
+      // vizinhança 3×3 da célula selecionada, levemente destacada
+      if (selected >= 0 && i !== selected && (r / 3 | 0) === (selR / 3 | 0) && (c / 3 | 0) === (selC / 3 | 0)) cls += " box";
       if (selected >= 0 && board[selected] && v === selectedVal && i !== selected) cls += " same";
       if (i === selected) cls += " selected";
       html += `<div class="${cls}" data-i="${i}">${v || ""}</div>`;
@@ -328,6 +430,7 @@ function place(n) {
   hintsUsed[selected] = false;
   render();
   if (n === 0 && selected < 80) selected = selected + 1;
+  saveGame();
   checkWin();
 }
 function moveSel(dr, dc) {
@@ -343,8 +446,7 @@ function moveSel(dr, dc) {
 }
 function useHint() {
   if (!playing) return;
-  const hintsLeft = 3 - countHints();
-  if (hintsLeft <= 0) { toast("Sem dicas! 💨"); return; }
+  if (hintsMax() !== Infinity && countHints() >= hintsMax()) { toast("Sem dicas! 💨"); return; }
   let pos = selected;
   if (pos < 0 || isGiven(pos) || board[pos] === solution[pos]) {
     const wrong = [];
@@ -358,8 +460,9 @@ function useHint() {
   hintsUsed[pos] = true;
   board[pos] = solution[pos];
   selected = pos;
-  hintsEl.textContent = 3 - countHints();
+  updateHintsLabel();
   render();
+  saveGame();
   checkWin();
 }
 function countHints() { return hintsUsed.filter(Boolean).length; }
@@ -367,6 +470,7 @@ function checkWin() {
   if (!playing) return;
   if (board.every((v, i) => v === solution[i])) {
     playing = false;
+    clearSave();
     const record = getBest() === null || elapsed < getBest();
     if (record) localStorage.setItem(bestKey(), elapsed);
     updateBestLabel();
@@ -403,8 +507,7 @@ document.getElementById("diff").addEventListener("click", (e) => {
   const b = e.target.closest(".btn");
   if (!b) return;
   difficulty = b.dataset.d;
-  for (const x of document.querySelectorAll("#diff .btn"))
-    x.classList.toggle("active", x === b);
+  syncDiffButtons();
   newGame();
 });
 document.addEventListener("keydown", (e) => {
@@ -435,7 +538,7 @@ gridEl.addEventListener("touchend", (e) => {
   else moveSel(dy > 0 ? 1 : -1, 0);
 });
 
-newGame();
+if (!loadSave()) newGame();
 </script>
 </body>
 </html>
