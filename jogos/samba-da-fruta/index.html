@@ -867,7 +867,7 @@
     var items = [
       { v: level + " / " + NIVEIS, l: "NÍVEL" },
       { v: fmt(goal), l: "META" },
-      { v: fmt(score), l: "PONTOS" }
+      { v: fmt(total + score), l: "PONTOS" }
     ];
     var w3 = (W - 32) / 3;
     items.forEach(function (it, i) {
