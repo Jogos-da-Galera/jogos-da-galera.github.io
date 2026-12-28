@@ -128,12 +128,15 @@
 
     .controls {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(4, 1fr);
       gap: 8px;
     }
-    .controls button { padding: 14px 8px; min-height: 52px; }
+    .controls button { padding: 12px 4px; min-height: 52px; font-size: 15px; }
     .fire { background: linear-gradient(180deg, #ffd75e, #f09b2a); box-shadow: 0 8px 0 #9c5a15, 0 14px 24px rgba(0,0,0,.25); }
     .turbo { background: linear-gradient(180deg, #5ee7ff, #3b8dff); box-shadow: 0 8px 0 #1b4e9c, 0 14px 24px rgba(0,0,0,.25); }
+    .lane { background: linear-gradient(180deg, #8cff7a, #45cf62); }
+    .controls button.denied { animation: denied .25s ease; }
+    @keyframes denied { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 
     .hint {
       text-align: center;
@@ -164,18 +167,20 @@
           <div class="card">
             <h1>Corrida Brick</h1>
             <p>Desvie dos carros, pegue <span class="kbd">munição</span> para atirar e <span class="kbd">turbo</span> para atravessar o trânsito!</p>
-            <p><span class="kbd">← →</span> ou <span class="kbd">A/D</span> mudam de faixa · toque no lado da tela para trocar de faixa · <span class="kbd">Espaço</span> atira · <span class="kbd">Shift</span> turbo</p>
+            <p><span class="kbd">← →</span> ou <span class="kbd">A/D</span> mudam de faixa (segure para trocar várias) · deslize o dedo na tela para trocar de faixa · <span class="kbd">Espaço</span> atira (segure!) · <span class="kbd">Shift</span> turbo · <span class="kbd">P</span> pausa</p>
             <button id="startBtn">Jogar</button>
           </div>
         </div>
       </div>
 
       <div class="controls" aria-label="Controles">
-        <button id="fireBtn" class="fire" aria-label="Atirar">🔥</button>
-        <button id="turboBtn" class="turbo" aria-label="Turbo">⚡</button>
+        <button id="leftBtn" class="lane" aria-label="Mudar para a faixa da esquerda">◀</button>
+        <button id="rightBtn" class="lane" aria-label="Mudar para a faixa da direita">▶</button>
+        <button id="fireBtn" class="fire" aria-label="Atirar (segure para atirar sem parar)">🔥 Atirar</button>
+        <button id="turboBtn" class="turbo" aria-label="Turbo">⚡ Turbo</button>
       </div>
 
-      <div class="hint">Toque no lado esquerdo ou direito da tela para trocar de faixa. Turbo deixa o carro invencível por alguns segundos.</div>
+      <div class="hint">Deslize o dedo na tela (ou toque no lado esquerdo/direito) para trocar de faixa. Segure 🔥 para atirar sem parar. <span class="kbd">P</span> pausa · <span class="kbd">R</span> reinicia. Turbo deixa o carro invencível por alguns segundos.</div>
     </section>
   </main>
 
@@ -214,13 +219,36 @@
         scroll: 0,
         spawn: 0,
         pickupSpawn: 2.8,
-        shake: 0,
         flash: 0,
+        notice: "",
+        noticeTimer: 0,
+        laneRepeat: 0,
         player: { lane: 1, y: 536, w: 38, h: 56, targetX: laneX(1), x: laneX(1), cooldown: 0, ammo: 0, turbo: 0, turboTimer: 0 },
         enemies: [],
         shots: [],
         pickups: []
       };
+
+      // Teclas/botões segurados: permitem segurar seta/espaço em vez de
+      // apertar repetidamente (principal causa de desconforto).
+      const held = { left: false, right: false, fire: false };
+      let lastStatus = "";
+
+      function pauseGame() {
+        if (game.state !== "playing") return;
+        game.state = "paused";
+        held.left = held.right = held.fire = false;
+        overlay.querySelector("h1").textContent = "Pausado";
+        overlay.querySelector("p").innerHTML = `Pontos: <span class="kbd">${Math.floor(game.score)}</span><br>Pressione <span class="kbd">P</span> ou o botão para continuar.`;
+        startBtn.textContent = "Continuar";
+        overlay.hidden = false;
+      }
+
+      function resumeGame() {
+        if (game.state !== "paused") return;
+        game.state = "playing";
+        overlay.hidden = true;
+      }
 
       function reset() {
         game.state = "playing";
@@ -230,8 +258,10 @@
         game.scroll = 0;
         game.spawn = 0.9;
         game.pickupSpawn = 2.2;
-        game.shake = 0;
         game.flash = 0;
+        game.notice = "";
+        game.noticeTimer = 0;
+        game.laneRepeat = 0;
         game.enemies.length = 0;
         game.shots.length = 0;
         game.pickups.length = 0;
@@ -241,8 +271,7 @@
 
       function endGame() {
         game.state = "over";
-        game.shake = 0.35;
-        game.flash = 0.45;
+        game.flash = 0.25;
         best = Math.max(best, Math.floor(game.score));
         safeStore.set("corrida-brick-best", String(best));
         statusEl.textContent = `Recorde: ${best}`;
@@ -259,10 +288,18 @@
         p.targetX = laneX(p.lane);
       }
 
+      function deny(msg, btnId) {
+        game.notice = msg;
+        game.noticeTimer = 0.9;
+        const btn = document.getElementById(btnId);
+        if (btn) { btn.classList.remove("denied"); void btn.offsetWidth; btn.classList.add("denied"); }
+      }
+
       function fire() {
         if (game.state !== "playing") return;
         const p = game.player;
-        if (p.ammo <= 0 || p.cooldown > 0) return;
+        if (p.cooldown > 0) return;
+        if (p.ammo <= 0) { deny("SEM MUNIÇÃO!", "fireBtn"); return; }
         p.ammo--;
         p.cooldown = 0.22;
         game.shots.push({ x: p.x, y: p.y - 34, r: 7, vy: -520 });
@@ -271,7 +308,8 @@
       function turbo() {
         if (game.state !== "playing") return;
         const p = game.player;
-        if (p.turbo <= 0 || p.turboTimer > 0) return;
+        if (p.turboTimer > 0) return;
+        if (p.turbo <= 0) { deny("SEM TURBO!", "turboBtn"); return; }
         p.turbo--;
         p.turboTimer = 2.15;
         game.flash = 0.12;
@@ -315,11 +353,18 @@
         game.scroll = (game.scroll + roadSpeed * dt) % 64;
         game.spawn -= dt;
         game.pickupSpawn -= dt;
-        game.shake = Math.max(0, game.shake - dt);
-        game.flash = Math.max(0, game.flash - dt);
+        // flash/notice decaem no loop (mesmo fora de "playing"); aqui só
+        // os timers de gameplay. Sem shake: a tela não treme nunca.
         p.cooldown = Math.max(0, p.cooldown - dt);
         p.turboTimer = Math.max(0, p.turboTimer - dt);
-        p.x += (p.targetX - p.x) * Math.min(1, dt * 16);
+        // Suavização independente da taxa de atualização (antes dt*16
+        // deixava o carro "puxando" de forma diferente em 60Hz vs 120Hz).
+        p.x += (p.targetX - p.x) * (1 - Math.exp(-14 * dt));
+        if (held.fire) fire();
+        if (held.left || held.right) {
+          game.laneRepeat -= dt;
+          if (game.laneRepeat <= 0) { move(held.left ? -1 : 1); game.laneRepeat = 0.14; }
+        }
 
         if (game.spawn <= 0) {
           spawnEnemy();
@@ -367,7 +412,6 @@
             if (turboOn) {
               e.dead = true;
               game.score += e.type === "truck" ? 120 : 75;
-              game.shake = 0.08;
             } else {
               endGame();
               break;
@@ -376,9 +420,10 @@
         }
 
         game.enemies = game.enemies.filter(e => !e.dead && e.y < H + 90);
+        const status = `Pontos: ${Math.floor(game.score)} · Recorde: ${best}`;
+        if (status !== lastStatus) { lastStatus = status; statusEl.textContent = status; }
         game.shots = game.shots.filter(s => !s.dead && s.y > -30);
         game.pickups = game.pickups.filter(u => !u.dead && u.y < H + 60);
-        statusEl.textContent = `Pontos: ${Math.floor(game.score)} · Recorde: ${best}`;
       }
 
       function pxRect(x, y, w, h, color = "#27351f") {
@@ -428,7 +473,7 @@
       function draw() {
         const p = game.player;
         ctx.save();
-        if (game.shake > 0) ctx.translate(rand(-4, 4), rand(-4, 4));
+        // Sem translate aleatório: era a origem do tremor de tela.
 
         ctx.fillStyle = "#b8d46d";
         ctx.fillRect(0, 0, W, H);
@@ -476,40 +521,97 @@
           ctx.fillRect(0, 0, W, H);
           ctx.globalAlpha = 1;
         }
+        if (game.noticeTimer > 0 && game.notice) {
+          ctx.fillStyle = "#ff5b6e";
+          ctx.font = "900 16px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(game.notice, W / 2, p.y - 48);
+          ctx.textAlign = "left";
+        }
         ctx.restore();
       }
 
       let last = performance.now();
       function loop(now) {
-        const dt = Math.min(0.033, (now - last) / 1000 || 0);
+        const dt = Math.min(0.05, Math.max(0, (now - last) / 1000 || 0));
         last = now;
-        update(dt);
+        // Decaem SEMPRE (inclusive em menu/game-over/pausa): antes, ao
+        // morrer, o flash ficava preso e a tela tremia sem parar.
+        game.flash = Math.max(0, game.flash - dt);
+        game.noticeTimer = Math.max(0, game.noticeTimer - dt);
+        if (game.state === "playing") update(dt);
         draw();
         requestAnimationFrame(loop);
       }
 
-      startBtn.addEventListener("click", reset);
-      document.addEventListener("keydown", (ev) => {
-        if (["ArrowLeft", "ArrowRight", " ", "Space", "Shift", "Enter", "a", "A", "d", "D"].includes(ev.key)) ev.preventDefault();
-        if (game.state !== "playing" && (ev.key === "Enter" || ev.key === " ")) { reset(); return; }
-        if (ev.key === "ArrowLeft" || ev.key === "a" || ev.key === "A") move(-1);
-        if (ev.key === "ArrowRight" || ev.key === "d" || ev.key === "D") move(1);
-        if (ev.key === " " || ev.key === "Space") fire();
-        if (ev.key === "Shift") turbo();
-      }, { passive: false });
+      startBtn.addEventListener("click", () => {
+        if (game.state === "paused") resumeGame(); else reset();
+      });
 
-      const bindHold = (id, fn) => {
+      document.addEventListener("keydown", (ev) => {
+        const k = ev.key;
+        if (["ArrowLeft", "ArrowRight", " ", "Shift", "Enter", "a", "A", "d", "D", "p", "P", "r", "R", "Escape"].includes(k)) ev.preventDefault();
+        if (k === "p" || k === "P" || k === "Escape") { if (game.state === "paused") resumeGame(); else pauseGame(); return; }
+        if (k === "r" || k === "R") { if (game.state !== "menu") reset(); return; }
+        if (game.state !== "playing" && (k === "Enter" || k === " ")) { if (game.state === "paused") resumeGame(); else reset(); return; }
+        if (game.state !== "playing") return;
+        // Primeiro toque move na hora; segurar repete (ver update()).
+        if ((k === "ArrowLeft" || k === "a" || k === "A") && !ev.repeat) { held.left = true; move(-1); game.laneRepeat = 0.28; }
+        if ((k === "ArrowRight" || k === "d" || k === "D") && !ev.repeat) { held.right = true; move(1); game.laneRepeat = 0.28; }
+        if (k === " " && !ev.repeat) { held.fire = true; fire(); }
+        if (k === "Shift" && !ev.repeat) turbo();
+      }, { passive: false });
+      document.addEventListener("keyup", (ev) => {
+        const k = ev.key;
+        if (k === "ArrowLeft" || k === "a" || k === "A") held.left = false;
+        if (k === "ArrowRight" || k === "d" || k === "D") held.right = false;
+        if (k === " ") held.fire = false;
+      });
+      document.addEventListener("blur", () => { held.left = held.right = held.fire = false; });
+      document.addEventListener("visibilitychange", () => { if (document.hidden) pauseGame(); });
+
+      // Botões: segurar 🔥 atira sem parar; segurar ◀/▶ troca de faixa sem
+      // parar. Soltar (inclusive fora do botão) encerra o repetidor.
+      const holdTimers = new Map();
+      const bindHold = (id, fn, repeatMs = 0) => {
         const el = document.getElementById(id);
-        el.addEventListener("pointerdown", (ev) => { ev.preventDefault(); if (game.state !== "playing") reset(); fn(); });
+        const stop = () => { clearInterval(holdTimers.get(id)); holdTimers.delete(id); };
+        el.addEventListener("pointerdown", (ev) => {
+          ev.preventDefault();
+          if (game.state !== "playing") return;
+          fn();
+          if (repeatMs) holdTimers.set(id, setInterval(fn, repeatMs));
+        });
+        for (const type of ["pointerup", "pointercancel", "pointerleave", "lostpointercapture"]) el.addEventListener(type, stop);
+        el.addEventListener("contextmenu", (ev) => ev.preventDefault());
       };
       bindHold("fireBtn", fire);
       bindHold("turboBtn", turbo);
+      bindHold("leftBtn", () => move(-1), 140);
+      bindHold("rightBtn", () => move(1), 140);
 
+      // Tela: deslizar (swipe) troca de faixa por distância arrastada;
+      // toque simples volta a trocar pela metade da tela.
+      let swipe = null;
       touchArea.addEventListener("pointerdown", (ev) => {
         if (game.state !== "playing") return;
-        const rect = touchArea.getBoundingClientRect();
-        move(ev.clientX - rect.left < rect.width / 2 ? -1 : 1);
+        swipe = { x: ev.clientX, lanes: 0 };
       }, { passive: true });
+      touchArea.addEventListener("pointermove", (ev) => {
+        if (!swipe || game.state !== "playing") return;
+        const dx = ev.clientX - swipe.x;
+        if (Math.abs(dx) >= 44) { move(dx > 0 ? 1 : -1); swipe.x = ev.clientX; swipe.lanes++; }
+      }, { passive: true });
+      const endSwipe = (ev) => {
+        if (!swipe) return;
+        if (game.state === "playing" && swipe.lanes === 0) {
+          const rect = touchArea.getBoundingClientRect();
+          move(ev.clientX - rect.left < rect.width / 2 ? -1 : 1);
+        }
+        swipe = null;
+      };
+      touchArea.addEventListener("pointerup", endSwipe, { passive: true });
+      touchArea.addEventListener("pointercancel", () => { swipe = null; }, { passive: true });
 
       draw();
       requestAnimationFrame(loop);
