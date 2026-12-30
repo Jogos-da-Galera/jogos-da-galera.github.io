@@ -15,7 +15,6 @@ const routes = {
 let jogos = [];
 let currentPage = null;
 let homeScrollY = 0;
-let navDepth = 0;
 
 /** Carrega o descritor de jogos. */
 async function init() {
@@ -234,7 +233,6 @@ function routeHome() {
 /** Controla qual seção fica visível e limpa o iframe ao sair. */
 function showPage(name) {
   if (currentPage === "home" && name !== "home") homeScrollY = window.scrollY;
-  navDepth++;
   Object.entries(routes).forEach(([key, el]) => {
     el.classList.toggle("hidden", key !== name);
   });
@@ -276,10 +274,11 @@ document.addEventListener("keydown", (e) => {
     applyFilters();
   }
 });
-// Voltar da página do jogo: volta no histórico se houver navegação interna.
+// Voltar da página do jogo: sempre para a home. Usar history.back() aqui
+// prendia o usuário num loop: "Jogar" -> play-back (#/jogo/<id>) -> Voltar
+// voltava para #/jogar/<id> (a entrada anterior), e assim por diante.
 document.getElementById("game-back").addEventListener("click", () => {
-  if (navDepth > 1) history.back();
-  else location.hash = "#/";
+  location.hash = "#/";
 });
 // Tela cheia do jogo (iframe).
 document.getElementById("fullscreen-btn").addEventListener("click", () => {
