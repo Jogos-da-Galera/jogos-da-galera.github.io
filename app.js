@@ -13,14 +13,21 @@ const routes = {
 };
 
 let jogos = [];
+let currentPage = null;
+let homeScrollY = 0;
+let navDepth = 0;
 
 /** Carrega o descritor de jogos. */
 async function init() {
+  const grid = document.getElementById("games-grid");
+  grid.innerHTML = '<p class="grid-loading">Carregando jogos… 🎮</p>';
   try {
     const res = await fetch("jogos.json");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     jogos = await res.json();
   } catch (err) {
     console.error("Falha ao carregar jogos.json:", err);
+    grid.innerHTML = '<p class="grid-loading">Não foi possível carregar os jogos. Recarregue a página.</p>';
     return;
   }
   renderCategoryFilters();
@@ -38,18 +45,29 @@ function renderCategoryFilters() {
   const categories = [...new Set(jogos.flatMap((j) => j.categorias ?? []))].sort();
   wrap.innerHTML = "";
 
-  wrap.appendChild(chip("Todas", ""));
-  categories.forEach((c) => wrap.appendChild(chip(c, c)));
+  wrap.appendChild(chip("Todas", "", jogos.length));
+  categories.forEach((c) =>
+    wrap.appendChild(chip(c, c, jogos.filter((j) => (j.categorias ?? []).includes(c)).length))
+  );
 
-  function chip(label, value) {
+  function chip(label, value, count) {
     const el = document.createElement("button");
     el.className = "chip";
-    el.textContent = label;
+    el.type = "button";
     el.dataset.category = value;
+    el.setAttribute("aria-pressed", "false");
+    el.innerHTML = "";
+    el.append(document.createTextNode(label), document.createTextNode(` (${count})`));
     el.addEventListener("click", () => {
       const wasActive = el.classList.contains("active");
-      wrap.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
-      if (!wasActive) el.classList.add("active");
+      wrap.querySelectorAll(".chip").forEach((c) => {
+        c.classList.remove("active");
+        c.setAttribute("aria-pressed", "false");
+      });
+      if (!wasActive) {
+        el.classList.add("active");
+        el.setAttribute("aria-pressed", "true");
+      }
       applyFilters();
     });
     return el;
@@ -72,7 +90,26 @@ function applyFilters() {
   // original do JSON para jogos com a mesma dificuldade).
   filtered.sort((a, b) => (a.dificuldade ?? 3) - (b.dificuldade ?? 3));
 
+  const countEl = document.getElementById("results-count");
+  if (countEl) {
+    countEl.textContent = filtered.length
+      ? `${filtered.length} ${filtered.length === 1 ? "jogo" : "jogos"} · do mais fácil ao mais difícil`
+      : "";
+  }
+  document.getElementById("clear-search")?.classList.toggle("hidden", !name);
+
   renderGrid(filtered);
+}
+
+function clearFilters() {
+  const input = document.getElementById("filter-name");
+  if (input) input.value = "";
+  document.querySelectorAll("#filter-categories .chip").forEach((c) => {
+    c.classList.remove("active");
+    c.setAttribute("aria-pressed", "false");
+  });
+  applyFilters();
+  document.getElementById("filter-name")?.focus();
 }
 
 /** Selo de dificuldade: 1 (moleza) a 5 (insano). */
@@ -88,48 +125,68 @@ function difficultyBadge(level) {
   return el;
 }
 
+function createTile(jogo) {
+  const tile = document.createElement("a");
+  tile.className = "tile";
+  tile.href = `#/jogo/${jogo.id}`;
+  tile.setAttribute("aria-label", `Ver ${jogo.nome}`);
+
+  const img = document.createElement("img");
+  img.src = `jogos/${jogo.id}/imagem.svg`;
+  img.alt = jogo.nome;
+  img.loading = "lazy";
+
+  const body = document.createElement("div");
+  body.className = "tile-body";
+
+  const title = document.createElement("h2");
+  title.className = "tile-title";
+  title.textContent = jogo.nome;
+
+  const play = document.createElement("span");
+  play.className = "tile-play";
+  play.setAttribute("aria-hidden", "true");
+  play.textContent = "▶ Jogar";
+
+  const cats = document.createElement("div");
+  cats.className = "category-chips small";
+  (jogo.categorias ?? []).forEach((c) => {
+    const el = document.createElement("span");
+    el.className = "chip static";
+    el.textContent = c;
+    cats.appendChild(el);
+  });
+
+  body.append(title, play, ...(jogo.dificuldade ? [difficultyBadge(jogo.dificuldade)] : []), cats);
+  tile.append(img, body);
+  return tile;
+}
+
 /** Renderiza o grid de tiles. */
 function renderGrid(list) {
   const grid = document.getElementById("games-grid");
   const empty = document.getElementById("empty-state");
   grid.innerHTML = "";
   empty.classList.toggle("hidden", list.length > 0);
+  list.forEach((jogo) => grid.appendChild(createTile(jogo)));
+}
 
-  list.forEach((jogo) => {
-    const tile = document.createElement("a");
-    tile.className = "tile";
-    tile.href = `#/jogo/${jogo.id}`;
-
-    const img = document.createElement("img");
-    img.src = `jogos/${jogo.id}/imagem.svg`;
-    img.alt = jogo.nome;
-    img.loading = "lazy";
-
-    const body = document.createElement("div");
-    body.className = "tile-body";
-
-    const title = document.createElement("h2");
-    title.className = "tile-title";
-    title.textContent = jogo.nome;
-
-    let diff = null;
-    if (jogo.dificuldade) {
-      diff = difficultyBadge(jogo.dificuldade);
-    }
-
-    const cats = document.createElement("div");
-    cats.className = "category-chips small";
-    (jogo.categorias ?? []).forEach((c) => {
-      const el = document.createElement("span");
-      el.className = "chip static";
-      el.textContent = c;
-      cats.appendChild(el);
-    });
-
-    body.append(title, diff, cats);
-    tile.append(img, body);
-    grid.appendChild(tile);
-  });
+function renderRelated(current) {
+  const wrap = document.getElementById("related-grid");
+  const section = wrap?.closest(".related");
+  if (!wrap || !section) return;
+  const related = jogos
+    .filter((j) => j.id !== current.id)
+    .map((j) => ({
+      j,
+      score: (j.categorias ?? []).filter((c) => (current.categorias ?? []).includes(c)).length,
+    }))
+    .sort((a, b) => b.score - a.score || (a.j.dificuldade ?? 3) - (b.j.dificuldade ?? 3))
+    .slice(0, 6)
+    .map(({ j }) => j);
+  wrap.innerHTML = "";
+  related.forEach((j) => wrap.appendChild(createTile(j)));
+  section.classList.toggle("hidden", related.length === 0);
 }
 
 /** Mostra a página do jogo (detalhes). */
@@ -155,6 +212,7 @@ function showGamePage(id) {
   });
 
   document.getElementById("play-btn").href = `#/jogar/${jogo.id}`;
+  renderRelated(jogo);
   showPage("game");
 }
 
@@ -163,6 +221,8 @@ function showPlayPage(id) {
   const jogo = jogos.find((j) => j.id === id);
   if (!jogo) return routeHome();
   document.getElementById("game-frame").src = `jogos/${jogo.id}/index.html`;
+  document.getElementById("play-back").href = `#/jogo/${jogo.id}`;
+  document.getElementById("play-title").textContent = jogo.nome;
   showPage("play");
 }
 
@@ -173,13 +233,17 @@ function routeHome() {
 
 /** Controla qual seção fica visível e limpa o iframe ao sair. */
 function showPage(name) {
+  if (currentPage === "home" && name !== "home") homeScrollY = window.scrollY;
+  navDepth++;
   Object.entries(routes).forEach(([key, el]) => {
     el.classList.toggle("hidden", key !== name);
   });
   // Limpa o iframe quando saímos da página de jogo (para de rodar)
   const frame = document.getElementById("game-frame");
   if (name !== "play" && frame.src) frame.removeAttribute("src");
-  window.scrollTo(0, 0);
+  currentPage = name;
+  if (name === "home") window.scrollTo(0, homeScrollY);
+  else window.scrollTo(0, 0);
 }
 
 /** Roteador principal baseado no hash. */
@@ -195,6 +259,32 @@ function route() {
 
 // Eventos
 document.getElementById("filter-name").addEventListener("input", applyFilters);
+document.getElementById("clear-search").addEventListener("click", () => {
+  document.getElementById("filter-name").value = "";
+  applyFilters();
+  document.getElementById("filter-name").focus();
+});
+document.getElementById("clear-filters").addEventListener("click", clearFilters);
+// Atalhos: "/" foca a busca; Esc limpa a busca quando ela está em foco.
+document.addEventListener("keydown", (e) => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
+  if (e.key === "/" && !typing) {
+    e.preventDefault();
+    document.getElementById("filter-name").focus();
+  } else if (e.key === "Escape" && document.activeElement?.id === "filter-name") {
+    document.getElementById("filter-name").value = "";
+    applyFilters();
+  }
+});
+// Voltar da página do jogo: volta no histórico se houver navegação interna.
+document.getElementById("game-back").addEventListener("click", () => {
+  if (navDepth > 1) history.back();
+  else location.hash = "#/";
+});
+// Tela cheia do jogo (iframe).
+document.getElementById("fullscreen-btn").addEventListener("click", () => {
+  document.getElementById("game-frame").requestFullscreen?.().catch(() => {});
+});
 
 // Versão do cache (vem de version.js, a mesma que o sw.js usa) —
 // aparece discretamente no rodapé da página inicial.

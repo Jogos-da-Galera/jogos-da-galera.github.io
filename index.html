@@ -20,6 +20,7 @@
   <section id="page-home" class="page">
     <header class="home-header">
       <h1 class="logo">🎮 Jogos da Galera</h1>
+      <p class="app-version">Versão <span id="app-version">…</span></p>
       <p class="tagline">Jogos clássicos e novos, 100% gratuitos e sem propagandas</p>
       <button id="install-btn" class="install-btn hidden" type="button" title="Instalar o site como app (jogue offline)">
         📲 <span class="install-btn-label">Instalar app</span>
@@ -27,27 +28,35 @@
     </header>
 
     <div class="filters">
-      <input
-        type="search"
-        id="filter-name"
-        class="filter-input"
-        placeholder="Buscar jogo por nome..."
-        aria-label="Buscar jogo por nome"
-      />
-      <div id="filter-categories" class="category-chips"></div>
+      <div class="search-box">
+        <span class="search-icon" aria-hidden="true">🔍</span>
+        <input
+          type="search"
+          id="filter-name"
+          class="filter-input"
+          placeholder="Buscar jogo por nome... ( / )"
+          aria-label="Buscar jogo por nome"
+          autocomplete="off"
+        />
+        <button id="clear-search" class="clear-search hidden" type="button" aria-label="Limpar busca">✕</button>
+      </div>
+      <div id="filter-categories" class="category-chips" role="group" aria-label="Filtrar por categoria"></div>
+      <p id="results-count" class="results-count" aria-live="polite"></p>
     </div>
 
     <main id="games-grid" class="games-grid" aria-live="polite"></main>
-    <p id="empty-state" class="empty-state hidden">Nenhum jogo encontrado 😢</p>
-    <footer class="home-footer">Versão do cache: <span id="app-version"></span></footer>
+    <div id="empty-state" class="empty-state hidden">
+      <p>Nenhum jogo encontrado 😢</p>
+      <button id="clear-filters" class="clear-filters-btn" type="button">Limpar busca e filtros</button>
+    </div>
   </section>
 
   <!-- ===== Página do jogo ===== -->
   <section id="page-game" class="page hidden">
     <header class="bar">
-      <a href="#/" class="back-btn">← Voltar</a>
+      <button id="game-back" class="back-btn" type="button"><span class="back-arrow" aria-hidden="true">←</span> Voltar</button>
       <h1 id="game-title" class="bar-title"></h1>
-      <span></span>
+      <span class="bar-spacer" aria-hidden="true"></span>
     </header>
     <div class="game-page">
       <img id="game-image" class="game-image" alt="" />
@@ -55,17 +64,26 @@
         <h2 id="game-name"></h2>
         <div id="game-categories" class="category-chips"></div>
         <p id="game-description" class="description"></p>
-        <a id="play-btn" class="play-btn" href="#">▶ Jogar</a>
+        <a id="play-btn" class="play-btn" href="#">▶ Jogar agora</a>
+        <ul class="game-meta">
+          <li>🆓 Gratuito</li>
+          <li>📵 Sem cadastro</li>
+          <li>📴 Funciona offline</li>
+        </ul>
       </div>
     </div>
+    <section class="related" aria-labelledby="related-title">
+      <h2 id="related-title">Jogos parecidos</h2>
+      <div id="related-grid" class="games-grid related-grid"></div>
+    </section>
   </section>
 
   <!-- ===== Página de jogo (iframe) ===== -->
   <section id="page-play" class="page hidden">
     <header class="bar bar-fixed">
-      <a href="#/" class="back-btn">← Voltar</a>
-      <h1 class="bar-title">🎮 Jogos da Galera</h1>
-      <span></span>
+      <a id="play-back" href="#/" class="back-btn"><span class="back-arrow" aria-hidden="true">←</span> Voltar</a>
+      <h1 id="play-title" class="bar-title">🎮 Jogos da Galera</h1>
+      <button id="fullscreen-btn" class="fullscreen-btn" type="button" aria-label="Tela cheia">⛶ <span>Tela cheia</span></button>
     </header>
     <iframe id="game-frame" class="game-frame" title="Área do jogo"
       sandbox="allow-scripts allow-pointer-lock allow-same-origin"></iframe>

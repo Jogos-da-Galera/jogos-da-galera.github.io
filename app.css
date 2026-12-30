@@ -57,8 +57,21 @@ body {
   letter-spacing: -0.02em;
 }
 
-.tagline {
+.app-version {
   margin-top: 8px;
+  color: var(--accent-2);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.app-version span {
+  color: var(--accent);
+}
+
+.tagline {
+  margin-top: 6px;
   color: var(--text-dim);
   font-size: 1.05rem;
 }
@@ -174,18 +187,38 @@ body {
 /* ---------- Filtros ---------- */
 
 .filters {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   max-width: 1100px;
   margin: 32px auto 8px;
-  padding: 0 20px;
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   align-items: center;
+  background: rgba(18, 8, 33, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 2px solid rgba(168, 85, 247, 0.35);
+}
+
+.search-box {
+  position: relative;
+  width: min(420px, 100%);
+}
+
+.search-icon {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-size: 1rem;
 }
 
 .filter-input {
-  width: min(420px, 100%);
-  padding: 12px 18px;
+  width: 100%;
+  padding: 12px 44px 12px 46px;
   font-size: 1rem;
   border-radius: 999px;
   border: 2px solid transparent;
@@ -193,6 +226,30 @@ body {
   color: var(--text);
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.clear-search {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: var(--bg-soft);
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.clear-search:hover { color: #fff; background: var(--primary); }
+
+.results-count {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  min-height: 1.2em;
 }
 
 .filter-input::placeholder {
@@ -348,6 +405,33 @@ body {
   font-weight: 800;
 }
 
+.tile-play {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--accent-2);
+  font-size: 0.85rem;
+  font-weight: 800;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.tile:hover .tile-play,
+.tile:focus-visible .tile-play {
+  opacity: 1;
+  transform: none;
+}
+
+.tile:focus-visible,
+.back-btn:focus-visible,
+.chip:focus-visible,
+.play-btn:focus-visible,
+.fullscreen-btn:focus-visible,
+.install-btn:focus-visible {
+  outline: 3px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
 .empty-state {
   text-align: center;
   color: var(--text-dim);
@@ -355,17 +439,26 @@ body {
   padding: 40px 20px;
 }
 
-.home-footer {
+.grid-loading {
+  grid-column: 1 / -1;
   text-align: center;
   color: var(--text-dim);
-  font-size: 0.8rem;
-  padding: 24px 16px 8px;
-  opacity: 0.7;
+  font-size: 1.1rem;
+  padding: 40px 20px;
 }
 
-.home-footer #app-version {
+.clear-filters-btn {
+  margin-top: 14px;
+  padding: 10px 22px;
+  border: 2px solid var(--primary);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
   font-weight: 700;
+  cursor: pointer;
 }
+
+.clear-filters-btn:hover { background: rgba(168, 85, 247, 0.25); }
 
 /* ---------- Barra superior fixa (página do jogo e iframe) ---------- */
 
@@ -392,16 +485,59 @@ body {
 
 .back-btn {
   justify-self: start;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1;
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  font: inherit;
   color: var(--accent);
   font-weight: 700;
   text-decoration: none;
-  padding: 8px 14px;
+  padding: 10px 14px;
   border-radius: 10px;
+  cursor: pointer;
   transition: background 0.2s;
+}
+
+.back-btn .back-arrow {
+  display: inline-flex;
+  align-items: center;
+  font-size: 1.15em;
+  line-height: 1;
 }
 
 .back-btn:hover {
   background: rgba(232, 121, 249, 0.15);
+}
+
+.bar-spacer { justify-self: end; width: 1px; }
+
+.fullscreen-btn {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1;
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  font: inherit;
+  color: var(--accent);
+  font-weight: 700;
+  padding: 10px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.fullscreen-btn:hover { background: rgba(232, 121, 249, 0.15); }
+
+@media (max-width: 480px) {
+  .fullscreen-btn span { display: none; }
+  .bar { padding: 12px 10px; }
 }
 
 .bar-title {
@@ -470,6 +606,43 @@ body {
 .play-btn:hover {
   transform: scale(1.05);
   box-shadow: 0 8px 28px rgba(168, 85, 247, 0.7);
+}
+
+.game-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  list-style: none;
+  margin-top: 22px;
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.related {
+  max-width: 1100px;
+  margin: 0 auto 60px;
+  padding: 0 20px;
+}
+
+.related h2 {
+  font-size: 1.4rem;
+  font-weight: 900;
+  margin-bottom: 16px;
+}
+
+.related-grid {
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 759px) {
+  .play-btn { width: 100%; text-align: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .install-btn { animation: none; }
+  .tile:hover { transform: none; }
 }
 
 /* ---------- Página de jogo (iframe) ---------- */
