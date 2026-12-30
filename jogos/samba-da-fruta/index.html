@@ -862,22 +862,23 @@
     drawButton(W - 96, 14, 38, 38, audio.on ? "🔊" : "🔇", { font: "17px 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif", kind: "mute" });
     drawButton(W - 52, 14, 38, 38, "⌂", { font: "700 20px sans-serif", kind: "home" });
 
-    // plaques: nível | meta | pontos | jogadas
+    // plaques: nível | meta | pontos neste nível | pontos da sessão (acumulado)
     var py = 56, ph = 52;
     var items = [
       { v: level + " / " + NIVEIS, l: "NÍVEL" },
       { v: fmt(goal), l: "META" },
-      { v: fmt(total + score), l: "PONTOS" }
+      { v: fmt(score), l: "NESTE NÍVEL" },
+      { v: fmt(total + score), l: "SESSÃO" }
     ];
-    var w3 = (W - 32) / 3;
+    var w4 = (W - 32) / 4;
     items.forEach(function (it, i) {
-      var x = 16 + i * w3 + w3 / 2;
+      var x = 16 + i * w4 + w4 / 2;
       ctx.fillStyle = "rgba(255,255,255,0.07)";
-      rr(16 + i * w3 + 4, py, w3 - 8, ph, 12);
+      rr(16 + i * w4 + 4, py, w4 - 8, ph, 12);
       ctx.fill();
       ctx.textAlign = "center";
       ctx.font = "800 20px 'Segoe UI', sans-serif";
-      ctx.fillStyle = i === 2 ? "#34d399" : "#ede9fe";
+      ctx.fillStyle = i === 2 ? "#34d399" : i === 3 ? "#fbbf24" : "#ede9fe";
       ctx.fillText(it.v, x, py + 20);
       ctx.font = "600 11px 'Segoe UI', sans-serif";
       ctx.fillStyle = "#9d8cd0";
@@ -1135,9 +1136,10 @@
       ctx.fillStyle = "#c4b5fd";
       ctx.fillText("Nível " + level + " de " + NIVEIS + " · Faltaram " + missing + " pts para a meta", W / 2, 226);
       ctx.fillStyle = "#fbbf24";
-      ctx.fillText(recorde ? "🏆 Novo recorde: " + fmt(hi) : "🏆 Recorde: " + fmt(hi), W / 2, 262);
-      drawButton(W / 2 - 110, 326, 220, 54, "Tentar de novo 🔁", { kind: "play" });
-      drawButton(W / 2 - 110, 398, 220, 48, "Tela inicial", { kind: "menu", color: "#4c1d95", color2: "#2e1065", font: "600 15px 'Segoe UI', sans-serif" });
+      ctx.fillText("Pontos da sessão: " + fmt(total), W / 2, 262);
+      ctx.fillText(recorde ? "🏆 Novo recorde: " + fmt(hi) : "🏆 Recorde: " + fmt(hi), W / 2, 298);
+      drawButton(W / 2 - 110, 340, 220, 54, "Tentar de novo 🔁", { kind: "play" });
+      drawButton(W / 2 - 110, 406, 220, 48, "Tela inicial", { kind: "menu", color: "#4c1d95", color2: "#2e1065", font: "600 15px 'Segoe UI', sans-serif" });
     } else if (state === "victory") {
       ctx.font = "56px 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
       ctx.fillText("🏆", W / 2, 160);
