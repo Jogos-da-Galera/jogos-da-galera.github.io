@@ -35,49 +35,36 @@ async function init() {
 }
 
 /**
- * Renderiza os chips de filtro de categoria (com "Todas").
- * Comportamento toggle: clicar num chip seleciona a categoria; clicar de novo
- * desmarca. Sem nenhum chip selecionado, todos os jogos são mostrados.
+ * Preenche o <select> de categorias (com "Todas").
+ * Um controle nativo de uma linha ocupa bem menos espaço vertical que
+ * os chips empilhados, deixando o grid de jogos visível.
  */
 function renderCategoryFilters() {
-  const wrap = document.getElementById("filter-categories");
+  const select = document.getElementById("filter-categories");
   const categories = [...new Set(jogos.flatMap((j) => j.categorias ?? []))].sort();
-  wrap.innerHTML = "";
+  const selected = select.value;
+  select.innerHTML = "";
 
-  wrap.appendChild(chip("Todas", "", jogos.length));
-  categories.forEach((c) =>
-    wrap.appendChild(chip(c, c, jogos.filter((j) => (j.categorias ?? []).includes(c)).length))
-  );
+  const all = document.createElement("option");
+  all.value = "";
+  all.textContent = `Todas as categorias (${jogos.length})`;
+  select.appendChild(all);
 
-  function chip(label, value, count) {
-    const el = document.createElement("button");
-    el.className = "chip";
-    el.type = "button";
-    el.dataset.category = value;
-    el.setAttribute("aria-pressed", "false");
-    el.innerHTML = "";
-    el.append(document.createTextNode(label), document.createTextNode(` (${count})`));
-    el.addEventListener("click", () => {
-      const wasActive = el.classList.contains("active");
-      wrap.querySelectorAll(".chip").forEach((c) => {
-        c.classList.remove("active");
-        c.setAttribute("aria-pressed", "false");
-      });
-      if (!wasActive) {
-        el.classList.add("active");
-        el.setAttribute("aria-pressed", "true");
-      }
-      applyFilters();
-    });
-    return el;
-  }
+  categories.forEach((c) => {
+    const option = document.createElement("option");
+    option.value = c;
+    option.textContent = `${c} (${jogos.filter((j) => (j.categorias ?? []).includes(c)).length})`;
+    select.appendChild(option);
+  });
+
+  select.value = selected; // preserva a seleção se o select for repovoado
+  select.addEventListener("change", applyFilters);
 }
 
 /** Aplica busca por nome + filtro de categoria no grid. */
 function applyFilters() {
   const name = document.getElementById("filter-name").value.trim().toLowerCase();
-  const catEl = document.querySelector("#filter-categories .chip.active");
-  const category = catEl ? catEl.dataset.category : ""; // vazio = todos os jogos
+  const category = document.getElementById("filter-categories")?.value ?? ""; // vazio = todos os jogos
 
   const filtered = jogos.filter((j) => {
     const matchName = !name || j.nome.toLowerCase().includes(name);
@@ -103,10 +90,8 @@ function applyFilters() {
 function clearFilters() {
   const input = document.getElementById("filter-name");
   if (input) input.value = "";
-  document.querySelectorAll("#filter-categories .chip").forEach((c) => {
-    c.classList.remove("active");
-    c.setAttribute("aria-pressed", "false");
-  });
+  const select = document.getElementById("filter-categories");
+  if (select) select.value = "";
   applyFilters();
   document.getElementById("filter-name")?.focus();
 }

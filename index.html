@@ -40,7 +40,11 @@
         />
         <button id="clear-search" class="clear-search hidden" type="button" aria-label="Limpar busca">✕</button>
       </div>
-      <div id="filter-categories" class="category-chips" role="group" aria-label="Filtrar por categoria"></div>
+      <div class="category-select-wrap">
+        <label class="sr-only" for="filter-categories">Filtrar por categoria</label>
+        <select id="filter-categories" class="category-select" aria-label="Filtrar por categoria"></select>
+        <span class="select-chevron" aria-hidden="true">▾</span>
+      </div>
       <p id="results-count" class="results-count" aria-live="polite"></p>
     </div>
 
