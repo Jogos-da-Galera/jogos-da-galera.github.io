@@ -339,6 +339,17 @@
     ]
   },
   {
+    "id": "sabor-da-selva",
+    "dificuldade": 2,
+    "nome": "Sabor da Selva",
+    "descricao": "Restaurante cozy tycoon comandado pelos bichos famosos do Brasil! 🐆🦫🦜 Coordene a Onça-Pintada, a Capivara, a Arara Azul, o Mico-Leão-Dourado, a Bicho-Preguiça, o Boto Cor-de-Rosa e o Tucano 🦚: clientes pedem feijoada 🍲, tapioca 🫓, coxinha 🍗, moqueca, açaí e muito mais — monte os pratos com ingredientes da feira, sirva antes da paciência acabar e suba de nível para desbloquear bichos, pratos e mesas novas. Cozy, colorido e cheio de carinho! 🌈",
+    "categorias": [
+      "Tycoon",
+      "Simulação",
+      "Casual"
+    ]
+  },
+  {
     "id": "combination",
     "dificuldade": 4,
     "nome": "Combination",

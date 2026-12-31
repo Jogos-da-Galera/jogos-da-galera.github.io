@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sabor da Selva 🦜🍽️ — Restaurante Tycoon</title>
+<style>
+:root{
+  --ink:#3b2344; --paper:#fff8ec; --pink:#ff7eb6; --sun:#ffb347; --leaf:#37b87c;
+  --berry:#8b5cf6; --sky:#bfe9ff; --cream:#ffeecb; --red:#ef476f;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"Segoe UI",system-ui,sans-serif;color:var(--ink);background:
+  linear-gradient(180deg,#8ed6ff 0%,#c9f0ff 28%,#ffe9b8 55%,#a8e6a1 100%);
+  min-height:100vh;overflow-x:hidden;user-select:none}
+header{max-width:1100px;margin:0 auto;padding:14px 16px 6px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(1.3rem,3vw,2rem);text-shadow:0 2px 0 #fff}
+h1 .sub{font-size:.75em;color:#7a4a8a;display:block;font-weight:600}
+.hud{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{background:var(--paper);border:2px solid #fff;border-radius:999px;padding:6px 12px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.pill.money{color:#b7791f}.pill.rep{color:#c2255c}
+#xpbar{width:130px;height:12px;background:#fff;border-radius:99px;overflow:hidden;border:2px solid #fff;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+#xpfill{height:100%;width:0%;background:linear-gradient(90deg,var(--pink),var(--berry));transition:width .4s}
+button{font:inherit;font-weight:800;border:2px solid #fff;border-radius:12px;padding:8px 13px;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15);background:#fff;color:var(--ink);transition:transform .08s}
+button:hover{transform:translateY(-1px)} button:active{transform:scale(.96)}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn-pink{background:var(--pink);color:#fff}.btn-leaf{background:var(--leaf);color:#fff}.btn-sun{background:var(--sun);color:#5b3a00}
+.btn-berry{background:var(--berry);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:10px 14px 30px}
+.panel{background:var(--paper);border:3px solid #fff;border-radius:20px;box-shadow:0 8px 0 rgba(59,35,68,.12),0 14px 30px rgba(59,35,68,.15);padding:14px}
+.scene{position:relative;overflow:hidden;background:linear-gradient(180deg,#ffe3f1 0 42%,#fff3d6 42% 100%)}
+.scene::before{content:"☁️ ☁️ ☀️";position:absolute;top:6px;left:14px;font-size:1.4rem;opacity:.9;letter-spacing:10px}
+.awning{height:34px;margin:8px 10px 0;border-radius:10px 10px 4px 4px;
+  background:repeating-linear-gradient(90deg,var(--pink) 0 34px,#fff 34px 68px);border:2px solid #fff;box-shadow:0 4px 0 rgba(0,0,0,.08)}
+.sign{text-align:center;font-weight:900;font-size:1.15rem;padding:8px 0 2px;color:#8b2e5f}
+.sign small{display:block;font-size:.8rem;color:#b7791f}
+#tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 6px 6px}
+.table{background:#fff;border-radius:16px;border:2px dashed #f2b8d0;padding:10px;text-align:center;min-height:150px;position:relative;animation:pop .35s}
+.table.empty{opacity:.55}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+.cust{font-size:3rem;line-height:1;animation:bob 1.6s infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.bubble{background:#fff;border:2px solid var(--pink);border-radius:14px;padding:6px 8px;margin:8px auto 4px;font-weight:800;font-size:.9rem;box-shadow:0 3px 0 #f8cfe0}
+.bubble .dish{font-size:1.35rem}
+.patience{height:10px;background:#ffe3ec;border-radius:99px;overflow:hidden;margin-top:6px}
+.patience i{display:block;height:100%;background:var(--leaf);transition:width .2s}
+.mood{font-size:.85rem;font-weight:700}
+.kitchen{margin-top:16px;background:#fff3d6;border:3px dashed #e8b84b;border-radius:16px;padding:12px}
+.kitchen h2{font-size:1.05rem}
+#stations{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
+.station{background:#fff;border:3px solid #ffd166;border-radius:14px;padding:10px;text-align:center;cursor:pointer;transition:transform .1s;position:relative}
+.station:hover{transform:translateY(-2px)}
+.station.target{outline:4px solid var(--pink);outline-offset:2px;animation:wiggle .4s}
+@keyframes wiggle{25%{transform:rotate(-2deg)}75%{transform:rotate(2deg)}}
+.station .ico{font-size:2.2rem}
+.station .who{font-size:.85rem;font-weight:800;min-height:1.2em;color:#8b2e5f}
+.station .prog{height:8px;background:#ffe9b8;border-radius:99px;overflow:hidden;margin-top:6px}
+.station .prog i{display:block;height:100%;background:var(--pink);width:0%}
+.station small{color:#8a6d3b;font-weight:700}
+#workers{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.worker{background:#fff;border:3px solid #e6d7f5;border-radius:16px;padding:10px;text-align:center;cursor:pointer;transition:transform .1s}
+.worker:hover{transform:translateY(-2px)}
+.worker.selected{border-color:var(--pink);box-shadow:0 0 0 4px #ffd6e8}
+.worker.locked{opacity:.55;filter:grayscale(.5)}
+.worker .face{font-size:2.6rem;animation:bob 1.8s infinite}
+.worker h3{font-size:.95rem}
+.worker p{font-size:.78rem;color:#7a5a8a;min-height:2.2em}
+.worker select{width:100%;margin-top:6px;padding:6px;border-radius:9px;border:2px solid #e6d7f5;font-weight:700;background:#faf5ff}
+.tray{margin-top:14px}
+.tray h2{font-size:1.05rem}
+#ready{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;min-height:58px}
+.ready-card{background:#fff;border:3px solid var(--leaf);border-radius:14px;padding:8px 12px;text-align:center;cursor:pointer;animation:pop .3s;box-shadow:0 4px 0 #c9ecd9}
+.ready-card:hover{transform:scale(1.05)}
+.ready-card .e{font-size:2rem}
+.ready-card small{display:block;font-weight:800}
+.hint{font-size:.9rem;color:#7a4a5a;margin-top:10px;text-align:center}
+#queue{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.q-card{background:#fff;border:2px solid #ffd166;border-radius:12px;padding:7px 10px;font-size:.85rem;font-weight:700}
+.q-card .step{font-size:1.2rem}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 12px}
+.shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.shopcard{background:#fff;border:2px solid #f0e2ff;border-radius:14px;padding:10px;text-align:center}
+.shopcard .e{font-size:2rem}
+.shopcard h3{font-size:.95rem}.shopcard p{font-size:.8rem;color:#7a5a8a;min-height:2.4em}
+.shopcard .stock{font-weight:900;color:#b7791f}
+.hidden{display:none!important}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) scale(.9);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:800;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) scale(1)}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:40;font-size:2rem}
+footer{text-align:center;color:#6b4a6e;font-size:.85rem;padding:10px}
+@media(max-width:560px){.cust{font-size:2.4rem}.worker .face{font-size:2.1rem}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🦜 Sabor da Selva 🍽️ <span class="sub">Restaurante cozy tycoon • coordene os bichos da galera!</span></h1>
+  <div class="hud">
+    <span class="pill money">💰 R$ <span id="money">0</span></span>
+    <span class="pill">⭐ Nível <span id="level">1</span> <span id="xpbar"><span id="xpfill"></span></span></span>
+    <span class="pill rep">❤️ Fama <span id="rep">100</span></span>
+    <span class="pill">🍽️ Servidos: <span id="served">0</span></span>
+    <button id="pauseBtn" class="btn-sun">⏸️ Pausar</button>
+    <button id="resetBtn" title="Apagar o progresso salvo">🗑️</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel scene">
+    <div class="awning"></div>
+    <div class="sign">🌈 SABOR DA SELVA 🌈<small>comidinhas de verdade, feitas com carinho pelos bichos 🐾</small></div>
+    <div id="tables"></div>
+    <div class="kitchen">
+      <h2>👨‍🍳 Cozinha — clique num bicho e depois numa estação (ou use o seletor)</h2>
+      <div id="stations"></div>
+      <div id="workers"></div>
+      <div class="tray">
+        <h2>🍱 Pratos prontos — clique para servir na hora! <small style="color:#7a5a8a">(ou deixe quem está no Serviço entregar)</small></h2>
+        <div id="ready"><span style="color:#b08aa8;font-weight:700">Nenhum prato pronto ainda…</span></div>
+      </div>
+      <div>
+        <h2 style="font-size:1.05rem;margin-top:14px">📋 Pedidos na fila</h2>
+        <div id="queue"><span style="color:#b08aa8;font-weight:700">Aguardando clientes…</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="tabs">
+    <button id="tabShop" class="btn-leaf">🛒 Ingredientes</button>
+    <button id="tabMenu" class="btn-pink">📖 Cardápio</button>
+    <button id="tabUp" class="btn-berry">🏗️ Melhorias</button>
+  </div>
+
+  <section id="shopPanel" class="panel hidden"><h2>🛒 Mercado da feira — pacotes com 5 unidades</h2><div class="shopgrid" id="shopGrid" style="margin-top:10px"></div></section>
+  <section id="menuPanel" class="panel hidden"><h2>📖 Cardápio — desbloqueie pratos (exige nível)</h2><div class="shopgrid" id="menuGrid" style="margin-top:10px"></div></section>
+  <section id="upPanel" class="panel hidden"><h2>🏗️ Melhorias — mesas, estações e fama</h2><div class="shopgrid" id="upGrid" style="margin-top:10px"></div></section>
+
+  <p class="hint">💡 Como jogar: clientes chegam às mesas e pedem pratos típicos. Coloque um bicho em cada estação, compre ingredientes na feira e sirva antes da paciência acabar! Suba de nível para recrutar o <b>Mico-Leão-Dourado</b>, a <b>Bicho-Preguiça</b>, o <b>Boto Cor-de-Rosa</b> e o <b>Tucano</b>, e desbloquear pratos novos. O progresso é salvo automaticamente.</p>
+</main>
+<footer>Feito com 💜 pelos bichos do Sabor da Selva — Jogos da Galera</footer>
+<div id="toast"></div><div id="confetti"></div>
+
+<script>
+"use strict";
+// ---------- Dados ----------
+const ING = {
+  arroz:{e:"🍚",n:"Arroz",price:10}, feijao:{e:"🫘",n:"Feijão",price:12},
+  carne:{e:"🥩",n:"Carne",price:18}, frango:{e:"🍗",n:"Frango",price:14},
+  queijo:{e:"🧀",n:"Queijo",price:14}, tapioca:{e:"🫓",n:"Tapioca",price:12},
+  acai:{e:"🫐",n:"Açaí",price:16}, farinha:{e:"🌾",n:"Farinha",price:10},
+  peixe:{e:"🐟",n:"Peixe",price:20}, mandioca:{e:"🍠",n:"Mandioca",price:12},
+  banana:{e:"🍌",n:"Banana",price:8}, tomate:{e:"🍅",n:"Tomate",price:8},
+  maracuja:{e:"🥭",n:"Maracujá",price:12},
+};
+const STATIONS = {
+  fogao:{e:"🔥",n:"Fogão"}, fritadeira:{e:"🍳",n:"Fritadeira"},
+  grelha:{e:"🍢",n:"Grelha"}, forno:{e:"🧁",n:"Forno"}, bebidas:{e:"🥤",n:"Bar de Bebidas"},
+  servico:{e:"🛎️",n:"Serviço"},
+};
+const DISHES = [
+  {id:"coxinha", e:"🍗", n:"Coxinha", station:"fritadeira", ing:["frango","queijo"], price:14, xp:10, level:1, cost:0, time:1.5, patience:55},
+  {id:"tapioca", e:"🫓", n:"Tapioca Recheada", station:"grelha", ing:["tapioca","queijo"], price:16, xp:12, level:1, cost:0, time:1.6, patience:55},
+  {id:"acai", e:"🫐", n:"Açaí na Tigela", station:"bebidas", ing:["acai","banana"], price:18, xp:14, level:1, cost:0, time:1.4, patience:50},
+  {id:"paoqueijo", e:"🧀", n:"Pão de Queijo", station:"forno", ing:["queijo","farinha"], price:12, xp:10, level:1, cost:0, time:1.6, patience:55},
+  {id:"pastel", e:"🥟", n:"Pastel de Frango", station:"fritadeira", ing:["farinha","frango"], price:15, xp:12, level:2, cost:60, time:1.5, patience:52},
+  {id:"vitamina", e:"🍌", n:"Vitamina de Banana", station:"bebidas", ing:["banana","acai"], price:16, xp:12, level:2, cost:60, time:1.3, patience:48},
+  {id:"feijoada", e:"🍲", n:"Feijoada Completa", station:"fogao", ing:["feijao","carne","arroz"], price:30, xp:28, level:2, cost:120, time:2.6, patience:70},
+  {id:"moqueca", e:"🐟", n:"Moqueca de Peixe", station:"fogao", ing:["peixe","tomate","arroz"], price:32, xp:30, level:3, cost:160, time:2.8, patience:70},
+  {id:"espeto", e:"🍢", n:"Espeto de Carne", station:"grelha", ing:["carne","tomate"], price:26, xp:24, level:3, cost:140, time:2.2, patience:60},
+  {id:"bolomandioca", e:"🍠", n:"Bolo de Mandioca", station:"forno", ing:["mandioca","farinha"], price:20, xp:18, level:3, cost:100, time:2.2, patience:60},
+  {id:"pastelqueijo", e:"🧀", n:"Pastel de Queijo", station:"fritadeira", ing:["farinha","queijo"], price:15, xp:12, level:4, cost:90, time:1.5, patience:52},
+  {id:"suaraca", e:"🥭", n:"Suco de Maracujá", station:"bebidas", ing:["maracuja"], price:14, xp:12, level:4, cost:80, time:1.2, patience:45},
+  {id:"vatapa", e:"🍛", n:"Vatapá", station:"fogao", ing:["peixe","arroz","banana"], price:34, xp:32, level:5, cost:220, time:3.0, patience:75},
+];
+const ANIMALS = [
+  {id:"onca", e:"🐆", n:"Onça-Pintada", speed:1.35, unlock:1, desc:"Chef sortuda! Cozinha rapidinho e adora feijoada."},
+  {id:"capivara", e:"🦫", n:"Capivara", speed:1.1, unlock:1, desc:"A garota do Serviço. Calma, simpática e ótima para servir."},
+  {id:"arara", e:"🦜", n:"Arara Azul", speed:1.15, unlock:1, desc:"Balconista animada: deixa os clientes mais pacientes!"},
+  {id:"mico", e:"🦁", n:"Mico-Leão-Dourado", speed:1.25, unlock:2, desc:"Dourado e destemido: voa entre as estações!"},
+  {id:"preguica", e:"🦥", n:"Bicho-Preguiça", speed:0.65, unlock:3, desc:"Lenta, mas caprichosa: clientes dão gorjeta extra!"},
+  {id:"boto", e:"🐬", n:"Boto Cor-de-Rosa", speed:1.2, unlock:4, desc:"Encantador do Bar: bebidas geladíssimas!"},
+  {id:"tucano", e:"🦚", n:"Tucano", speed:1.3, unlock:5, desc:"Bico enorme, agilidade maior: carrega 2 pratos de uma vez!"},
+];
+const CLIENTS = [["👵","Dona Maria"],["🧑","Zé"],["👩","Clara"],["👴","Seu Jorge"],["🧒","Lia"],["👨","Pedrinho"],["👩‍🦱","Ana"],["🧓","Vó Cida"],["👦","Kaique"],["👩‍🦰","Lú"],["🧑‍🦱","Rafa"],["👵","Tia Nena"]];
+
+// ---------- Estado ----------
+const KEY="sabor-da-selva-save";
+let S;
+function fresh(){ return { money:80, level:1, xp:0, rep:100, served:0, tables:3,
+  unlockedDishes:["coxinha","tapioca","acai","paoqueijo"],
+  stock:Object.fromEntries(Object.keys(ING).map(k=>[k,3])),
+  stationLvl:{fogao:1,fritadeira:1,grelha:1,forno:1,bebidas:1},
+  assignments:{onca:"fogao",capivara:"servico",arara:"bebidas"},
+  best:0 }; }
+try{ S = JSON.parse(localStorage.getItem(KEY)) || fresh(); }catch(e){ S=fresh(); }
+Object.assign(fresh(), S); S = {...fresh(), ...S}; // migra saves antigos
+let customers=[], ready=[], selected=null, paused=false, spawnTimer=6, tickN=0, uid=1;
+const $=id=>document.getElementById(id);
+const dishById=id=>DISHES.find(d=>d.id===id);
+const animalById=id=>ANIMALS.find(a=>a.id===id);
+const xpNext=l=> 80 + (l-1)*70;
+function save(){ try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} }
+function toast(msg,ms=2600){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),ms); }
+function confetti(){ const c=$("confetti"); c.innerHTML=""; for(let i=0;i<18;i++){ const s=document.createElement("span"); s.textContent=["🎉","⭐","🍽️","🦜","💛"][i%5]; s.style.cssText=`position:absolute;left:${Math.random()*100}%;top:${Math.random()*60}%;animation:pop 1.2s forwards`; c.appendChild(s);} setTimeout(()=>c.innerHTML="",1300); }
+
+// ---------- Render: HUD / mesas / estações / bichos ----------
+function renderHUD(){
+  $("money").textContent=Math.floor(S.money); $("level").textContent=S.level;
+  $("xpfill").style.width=Math.min(100,S.xp/xpNext(S.level)*100)+"%";
+  $("rep").textContent=Math.round(S.rep); $("served").textContent=S.served;
+}
+function renderTables(){
+  const el=$("tables"); el.innerHTML="";
+  for(let i=0;i<S.tables;i++){
+    const c=customers.find(x=>x.table===i);
+    const d=document.createElement("div"); d.className="table"+(c?"":" empty");
+    if(!c){ d.innerHTML=`<div class="cust">🪑</div><div>Mesa ${i+1} livre</div>`; }
+    else{
+      const dish=dishById(c.dish); const pct=Math.max(0,c.patience);
+      const mood = pct>60?"😋 Feliz!":pct>30?"😐 Esperando…":"😤 Impaciente!";
+      d.innerHTML=`<div class="cust">${c.face}</div><div><b>${c.name}</b></div>
+        <div class="bubble"><span class="dish">${dish.e}</span> ${dish.n}</div>
+        <div class="patience"><i style="width:${pct}%;background:${pct>50?'var(--leaf)':pct>25?'var(--sun)':'var(--red)'}"></i></div>
+        <div class="mood">${mood}</div>`;
+    }
+    el.appendChild(d);
+  }
+}
+function renderStations(){
+  const el=$("stations"); el.innerHTML="";
+  for(const [id,st] of Object.entries(STATIONS)){
+    const who=ANIMALS.filter(a=>S.assignments[a.id]===id && a.unlock<=S.level);
+    const job=activeJobs.find(j=>j.station===id && j.stepIdx>=0);
+    const d=document.createElement("div"); d.className="station"; d.dataset.station=id;
+    if(selected) d.classList.add("target");
+    d.innerHTML=`<div class="ico">${st.e}</div><b>${st.n}</b>
+      ${id!=="servico"?`<small>Nível ${S.stationLvl[id]} • ${"🔥".repeat(S.stationLvl[id])}</small>`:"<small>Entrega os pratos prontos</small>"}
+      <div class="who">${who.length? who.map(a=>a.e+" "+a.n.split(" ")[0]).join(" • ") : "— livre —"}</div>
+      ${job?`<div class="prog"><i style="width:${Math.min(100,job.progress/(job.time)*100)}%"></i></div><small>${job.currentIng} ${job.dish.e} ${job.dish.n}</small>`:""}`;
+    d.onclick=()=>{ if(selected){ S.assignments[selected]=id; save(); renderAll(); toast(`${animalById(selected).n} foi para ${st.n}!`); } else toast(`Clique num bicho primeiro, depois na estação!`); };
+    el.appendChild(d);
+  }
+}
+function renderWorkers(){
+  const el=$("workers"); el.innerHTML="";
+  for(const a of ANIMALS){
+    const locked=a.unlock>S.level;
+    const d=document.createElement("div"); d.className="worker"+(selected===a.id?" selected":"")+(locked?" locked":"");
+    d.innerHTML=`<div class="face">${a.e}</div><h3>${a.n}</h3><p>${locked?`🔒 Desbloqueia no nível ${a.unlock}`:a.desc}</p>
+      ${locked?`<p style="font-weight:900;color:#b7791f">Falta ${a.unlock-S.level} nível(eis) ⭐</p>`:
+      `<select aria-label="Estação de ${a.n}">${Object.entries(STATIONS).map(([k,v])=>`<option value="${k}" ${S.assignments[a.id]===k?"selected":""}>${v.e} ${v.n}</option>`).join("")}</select>`}`;
+    if(!locked){
+      d.querySelector("select").onchange=e=>{ S.assignments[a.id]=e.target.value; save(); renderAll(); };
+      d.onclick=e=>{ if(e.target.tagName==="SELECT")return; selected = selected===a.id?null:a.id; renderAll(); if(selected) toast(`👉 ${a.n} selecionado! Clique numa estação.`); };
+    }
+    el.appendChild(d);
+  }
+}
+function renderQueue(){
+  const el=$("queue"); if(!customers.length){ el.innerHTML=`<span style="color:#b08aa8;font-weight:700">Aguardando clientes…</span>`; return; }
+  el.innerHTML=customers.map(c=>{
+    const dish=dishById(c.dish); const job=activeJobs.find(j=>j.custId===c.id);
+    const cooking = job && job.stepIdx>=0;
+    const waiting = !job && !ready.find(r=>r.custId===c.id);
+    const label = cooking?`<span class="step">${job.currentIng}</span> cozinhando… ${Math.round(job.progress/job.time*100)}%`
+      : waiting? `⏳ aguardando ${dish.station===STATIONS[Object.keys(STATIONS).find(k=>STATIONS[k].n)]? "": ""}na ${STATIONS[dish.station].n}`
+      : "🍱 pronto! Vá servir!";
+    return `<div class="q-card">${dish.e} <b>${dish.n}</b> — ${c.name} • ${label}</div>`;
+  }).join("");
+}
+function renderReady(){
+  const el=$("ready");
+  if(!ready.length){ el.innerHTML=`<span style="color:#b08aa8;font-weight:700">Nenhum prato pronto ainda…</span>`; return; }
+  el.innerHTML="";
+  for(const r of ready){
+    const dish=dishById(r.dish);
+    const d=document.createElement("div"); d.className="ready-card";
+    d.innerHTML=`<div class="e">${dish.e}</div><small>${dish.n}</small><small>para ${r.name} • clique p/ servir</small>`;
+    d.onclick=()=>serve(r.custId,true);
+    el.appendChild(d);
+  }
+}
+function renderShops(){
+  $("shopGrid").innerHTML=Object.entries(ING).map(([k,v])=>`
+    <div class="shopcard"><div class="e">${v.e}</div><h3>${v.n}</h3><p>Pacote com 5 unidades</p>
+    <div class="stock">Em estoque: ${S.stock[k]??0}</div>
+    <button class="btn-leaf" data-buy="${k}" ${S.money<v.price?"disabled":""}>🛒 R$ ${v.price}</button></div>`).join("");
+  $("shopGrid").querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>{
+    const k=b.dataset.buy; if(S.money<ING[k].price) return;
+    S.money-=ING[k].price; S.stock[k]=(S.stock[k]??0)+5; save(); renderAll(); toast(`🛒 +5 ${ING[k].n}!`);
+  });
+  $("menuGrid").innerHTML=DISHES.map(d=>{
+    const un=S.unlockedDishes.includes(d.id);
+    const canLevel=S.level>=d.level, afford=S.money>=d.cost;
+    return `<div class="shopcard"><div class="e">${d.e}</div><h3>${d.n}</h3>
+      <p>${STATIONS[d.station].e} ${STATIONS[d.station].n} • ${d.ing.map(i=>ING[i].e+" "+ING[i].n).join(" + ")} • R$ ${d.price}</p>
+      ${un?`<p style="color:var(--leaf);font-weight:900">✅ No cardápio!</p>`:
+        `<button class="btn-pink" data-dish="${d.id}" ${!canLevel||!afford?"disabled":""}>${canLevel?"🔓 Desbloquear R$ "+d.cost:"🔒 Nível "+d.level}</button>`}
+    </div>`; }).join("");
+  $("menuGrid").querySelectorAll("[data-dish]").forEach(b=>b.onclick=()=>{
+    const d=dishById(b.dataset.dish); if(S.money<d.cost||S.level<d.level) return;
+    S.money-=d.cost; S.unlockedDishes.push(d.id); save(); renderAll(); toast(`📖 ${d.e} ${d.n} entrou no cardápio!`); confetti();
+  });
+  const up=[];
+  if(S.tables<6) up.push(`<div class="shopcard"><div class="e">🪑</div><h3>Mais uma mesa</h3><p>Mesas atuais: ${S.tables}/6. Clientes simultâneos aumentam!</p><button class="btn-sun" data-up="table" ${S.money<100+ (S.tables-3)*100?"disabled":""}>🏗️ R$ ${100+(S.tables-3)*100}</button></div>`);
+  for(const [id,st] of Object.entries(STATIONS)){ if(id==="servico")continue;
+    const lvl=S.stationLvl[id];
+    up.push(`<div class="shopcard"><div class="e">${st.e}</div><h3>${st.n} — Nível ${lvl}</h3><p>${lvl>=3?"⚡ Potência máxima!":"Melhora +20% de velocidade de preparo."}</p>
+      ${lvl>=3?`<p style="font-weight:900;color:var(--leaf)">✅ Máximo</p>`:`<button class="btn-berry" data-st="${id}" ${S.money<100*lvl?"disabled":""}>⬆️ R$ ${100*lvl}</button>`}</div>`); }
+  up.push(`<div class="shopcard"><div class="e">⭐</div><h3>Fama</h3><p>Fama atual: ${Math.round(S.rep)}. Sirva rápido para aumentar!</p><button class="btn-pink" data-up="rep" ${S.money<40||S.rep>=100?"disabled":""}>💛 R$ 40 (+10 fama)</button></div>`);
+  $("upGrid").innerHTML=up.join("");
+  $("upGrid").querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{
+    if(b.dataset.up==="table"){ const c=100+(S.tables-3)*100; if(S.money<c)return; S.money-=c; S.tables++; }
+    else { if(S.money<40)return; S.money-=40; S.rep=Math.min(100,S.rep+10); }
+    save(); renderAll(); toast("🏗️ Melhorado!");
+  });
+  $("upGrid").querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{
+    const id=b.dataset.st, c=100*S.stationLvl[id]; if(S.money<c)return; S.money-=c; S.stationLvl[id]++; save(); renderAll(); toast(`⬆️ ${STATIONS[id].n} agora é nível ${S.stationLvl[id]}!`);
+  });
+}
+function renderAll(){ renderHUD(); renderTables(); renderStations(); renderWorkers(); renderQueue(); renderReady(); renderShops(); }
+
+// ---------- Cozinha ----------
+let activeJobs=[]; // {custId, dish, station, stepIdx, progress, time, currentIng, workerId}
+function reserve(dish){
+  if(!dish.ing.every(i=>(S.stock[i]??0)>=1)) return false;
+  dish.ing.forEach(i=>S.stock[i]--); return true;
+}
+function startCooking(c){
+  const dish=dishById(c.dish);
+  if(activeJobs.some(j=>j.custId===c.id)) return;
+  if(!reserve(dish)){ return; } // sem ingredientes: espera
+  activeJobs.push({custId:c.id, dish, station:dish.station, stepIdx:0, progress:0,
+    time:dish.time, currentIng:ING[dish.ing[0]].e+" "+ING[dish.ing[0]].n, workerId:null});
+}
+function cookTick(dt){
+  // bicho que saiu da estação libera o pedido que estava cozinhando
+  for(const j of activeJobs){ if(j.workerId && S.assignments[j.workerId]!==j.station) j.workerId=null; }
+  // cada bicho ocupado em uma estação cozinha um pedido daquela estação
+  for(const a of ANIMALS){
+    if(a.unlock>S.level) continue;
+    const st=S.assignments[a.id]; if(!st||st==="servico") continue;
+    let job=activeJobs.find(j=>j.station===st && j.workerId===a.id);
+    if(!job){
+      job=activeJobs.find(j=>j.station===st && !j.workerId);
+      if(job) job.workerId=a.id;
+    }
+    if(job){
+      const mult = a.speed * (1 + 0.2*(S.stationLvl[job.station]-1));
+      job.progress += dt*mult;
+      if(job.progress>=job.time){
+        job.stepIdx++;
+        if(job.stepIdx>=job.dish.ing.length){
+          // pronto!
+          const c=customers.find(x=>x.id===job.custId);
+          if(c) ready.push({custId:c.id, dish:c.dish, name:c.name});
+          activeJobs=activeJobs.filter(j=>j!==job);
+        } else { job.progress=0; job.time=job.dish.time; job.currentIng=ING[job.dish.ing[job.stepIdx]].e+" "+ING[job.dish.ing[job.stepIdx]].n; }
+      }
+    }
+  }
+  // pedidos que ainda não começaram (sem reserva) tentam reservar
+  for(const c of customers){
+    if(!activeJobs.some(j=>j.custId===c.id) && !ready.some(r=>r.custId===c.id)){
+      const dish=dishById(c.dish);
+      if(dish.ing.every(i=>(S.stock[i]??0)>=1)) startCooking(c);
+    }
+  }
+}
+function serve(custId, manual){
+  const idx=ready.findIndex(r=>r.custId===custId); if(idx<0) return;
+  const c=customers.find(x=>x.id===custId); if(!c) return;
+  const dish=dishById(c.dish);
+  let pay=dish.price + (manual&&c.patience>60? 3:0);
+  if(c.patience>70) pay+=4; // gorjeta de cliente feliz
+  S.money+=pay; S.served++; addXP(dish.xp);
+  S.rep=Math.min(100,S.rep+1.5);
+  ready.splice(idx,1); customers=customers.filter(x=>x.id!==custId);
+  save(); renderAll();
+  toast(`💰 ${dish.e} ${dish.n} servido para ${c.name}! +R$ ${pay}`);
+  if(S.served>0 && S.served%10===0) confetti();
+}
+function addXP(amount){
+  S.xp+=amount;
+  while(S.xp>=xpNext(S.level)){
+    S.xp-=xpNext(S.level); S.level++;
+    const novo=ANIMALS.find(a=>a.unlock===S.level);
+    toast(`⭐ NÍVEL ${S.level}! ${novo?`🎉 Novo bicho: ${novo.e} ${novo.n} entrou para a equipe!`:"Continue servindo delícias!"}`);
+    confetti();
+  }
+}
+function spawnCustomer(){
+  if(customers.length>=S.tables) return;
+  const free=[...Array(S.tables).keys()].filter(t=>!customers.some(c=>c.table===t));
+  if(!free.length) return;
+  const pool=S.unlockedDishes.map(dishById);
+  const dish=pool[Math.floor(Math.random()*pool.length)];
+  const [face,name]=CLIENTS[Math.floor(Math.random()*CLIENTS.length)];
+  const bonus = ANIMALS.some(a=>a.id==="arara" && S.assignments.arara && S.level>=1) ? 8 : 0;
+  customers.push({id:uid++, table:free[0], face, name, dish:dish.id, patience:100, max:100, drain:100/(dish.patience+bonus)});
+  renderTables();
+}
+
+// ---------- Loop ----------
+setInterval(()=>{
+  if(paused) return;
+  const dt=0.5; tickN++;
+  // paciência
+  for(const c of [...customers]){
+    c.patience-=c.drain*dt* (S.level>=3?1.05:1);
+    if(c.patience<=0){
+      customers=customers.filter(x=>x.id!==c.id);
+      ready=ready.filter(r=>r.custId!==c.id);
+      activeJobs=activeJobs.filter(j=>j.custId!==c.id);
+      S.rep=Math.max(0,S.rep-6); save();
+      toast(`😤 ${c.name} saiu insatisfeito… -6 de fama!`);
+    }
+  }
+  cookTick(dt);
+  // Serviço automático: bichos no Serviço entregam pratos prontos
+  const servers=ANIMALS.filter(a=>a.unlock<=S.level && S.assignments[a.id]==="servico");
+  if(servers.length && ready.length && tickN%3===0){
+    const r=ready[0]; if(customers.some(c=>c.id===r.custId)) serve(r.custId,false);
+  }
+  if(tickN%4===0){ // ~2s
+    spawnTimer-=1;
+    if(spawnTimer<=0){
+      spawnCustomer();
+      spawnTimer = Math.max(3, 9 - S.level*0.6) + Math.random()*4;
+    }
+  }
+  if(tickN%2===0) renderAll(); // 1s
+},500);
+
+// ---------- UI ----------
+$("pauseBtn").onclick=()=>{ paused=!paused; $("pauseBtn").textContent=paused?"▶️ Continuar":"⏸️ Pausar"; };
+$("resetBtn").onclick=()=>{ if(confirm("Apagar todo o progresso do Sabor da Selva?")){ localStorage.removeItem(KEY); location.reload(); } };
+function showTab(id){
+  for(const p of ["shopPanel","menuPanel","upPanel"]) $(p).classList.add("hidden");
+  $(id).classList.remove("hidden"); renderAll();
+}
+$("tabShop").onclick=()=>showTab("shopPanel");
+$("tabMenu").onclick=()=>showTab("menuPanel");
+$("tabUp").onclick=()=>showTab("upPanel");
+renderAll();
+setTimeout(()=>toast("🌈 Bem-vindo ao Sabor da Selva! A Capivara já está no Serviço e a Onça no Fogão. Compre ingredientes e sirva os clientes!"),400);
+</script>
+</body>
+</html>
