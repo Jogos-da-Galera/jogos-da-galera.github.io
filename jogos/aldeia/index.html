@@ -43,6 +43,8 @@
     .toast h1 { margin: 0 0 8px; font-size: 28px; }
     .toast p { margin: 0 0 14px; color: var(--muted); }
     .mini { color: var(--muted); font-size: 12px; }
+    #minimap { position: absolute; right: 10px; bottom: 110px; width: 160px; height: 116px; border: 1px solid rgba(255,255,255,.2); border-radius: 12px; background: rgba(20, 30, 16, .85); cursor: pointer; pointer-events: auto; }
+    #minimapLabel { position: absolute; right: 14px; bottom: 228px; font-size: 11px; color: var(--muted); pointer-events: none; }
     @media (max-width: 720px) {
       .help { display: none; }
       .status { top: 70px; font-size: 12px; }
@@ -51,6 +53,8 @@
       .commands { min-height: 120px; }
       button { padding: 9px 10px; }
       .portrait { width: 52px; height: 52px; font-size: 26px; }
+      #minimap { width: 120px; height: 87px; bottom: 140px; }
+      #minimapLabel { display: none; }
     }
   </style>
 </head>
@@ -68,17 +72,28 @@
       <span class="spacer"></span>
       <button class="ghost" id="camHome">📍 Aldeia</button>
       <button class="ghost" id="camEnemy">🏰 Inimigo</button>
+      <button class="ghost" id="pauseBtn">⏸ Pausar</button>
+      <button class="ghost" id="speedBtn" title="Velocidade do jogo (teclas 1, 2, 3)">⏩ 1×</button>
+      <button class="ghost" id="soundBtn" title="Ligar/desligar sons">🔊 Som</button>
+      <label class="ghost" style="display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border-radius:12px;font-weight:800;">Dificuldade
+        <select id="difficulty" style="background:transparent;color:inherit;border:0;font-weight:900;">
+          <option value="facil">😴 Fácil</option>
+          <option value="medio" selected>🙂 Médio</option>
+          <option value="dificil">🔥 Difícil</option>
+        </select>
+      </label>
       <button class="ghost" id="newGame">Novo mapa</button>
     </div>
+    <span id="minimapLabel">🗺️ Minimapa — clique para viajar</span>
+    <canvas id="minimap" width="160" height="116" title="Minimapa"></canvas>
     <div class="alert" id="alert"><span id="alertText"></span><button id="alertBtn">Ver ⚔️</button></div>
     <div class="status" id="status">Selecione aldeões, colete recursos e destrua a aldeia vermelha.</div>
     <div class="help">
       <b>Como jogar</b><br>
-      Clique para selecionar. Com uma unidade sua, clique no mapa para mover, em um recurso para coletar ou em um inimigo para atacar. Botão direito também dá ordem.<br><br>
-      👷 Aldeões coletam 🌲 madeira, 🦌🥕 comida e ✨ ouro.<br>
-      🏰 Centro cria aldeões. 🏕️ Quartel treina 🛡️ infantaria e 🏹 arqueiros.<br>
-      🎥 Use “Seguir” para a câmera acompanhar suas tropas. O aviso vermelho no topo mostra onde está a batalha.<br>
-      ⚔️ Seus militares percebem inimigos que chegam perto e contra-atacam sozinhos.<br>
+      Clique para selecionar; arraste um retângulo (mouse) para selecionar várias unidades — <b>Shift</b> adiciona. No celular, arraste o mapa para mover a câmera e toque para selecionar. Com unidades suas, clique no mapa para mover, em um recurso para coletar, em um inimigo para atacar ou em uma construção sua danificada para reparar. Botão direito também dá ordem. Clique com um centro/quartel selecionado para definir o <b>ponto de reunião</b> das unidades novas.<br><br>
+      👷 Aldeões coletam 🌲 madeira, 🦌🥕 comida e ✨ ouro e constroem/reparam. 🏰 Centro cria aldeões. 🏕️ Quartel treina 🛡️ infantaria e 🏹 arqueiros.<br>
+      ⌨️ <b>P</b> pausa · <b>1/2/3</b> velocidade · <b>Q</b> aldeão · <b>I</b> infantaria · <b>U</b> arqueiro · <b>B</b> quartel · <b>H</b> parar · <b>F</b> seguir · setas/WASD movem a câmera · roda do mouse dá zoom.<br>
+      ⚔️ Seus militares percebem inimigos que chegam perto e contra-atacam sozinhos. O aviso vermelho no topo mostra onde está a batalha.<br>
       Objetivo: destruir o castelo vermelho!
     </div>
     <div class="commands">
@@ -128,7 +143,48 @@
     gold: { name: 'Ouro', kind: 'gold', amount: 130 }
   };
 
-  let state, last = 0, selected = null, buildMode = null, follow = false, cam = { x: 0, y: 0 }, mouse = { x: 0, y: 0, sx: innerWidth/2, sy: innerHeight/2 };
+  let state, last = 0, selected = null, selection = [], buildMode = null, follow = false, cam = { x: 0, y: 0 }, zoom = 1, paused = false, speed = 1, muted = false;
+  let mouse = { x: 0, y: 0, sx: innerWidth/2, sy: innerHeight/2 };
+  let drag = null; // {sx, sy, wx, wy, pointerType, moved, button}
+  const SAVE_KEY = 'aldeia-save-v1';
+  let saveTimer = 0;
+  const DIFF = {
+    facil:   { aiFood: 8,  aiWood: 6,  aiGold: 5,  aiCap: 8,  waveMin: 115, waveMax: 160, trainEvery: 24, waveSize: 2, label: 'Fácil' },
+    medio:   { aiFood: 14, aiWood: 9,  aiGold: 8,  aiCap: 11, waveMin: 85,  waveMax: 125, trainEvery: 16, waveSize: 2, label: 'Médio' },
+    dificil: { aiFood: 22, aiWood: 14, aiGold: 12, aiCap: 16, waveMin: 55,  waveMax: 85,  trainEvery: 11, waveSize: 4, label: 'Difícil' }
+  };
+  const difficulty = () => document.getElementById('difficulty').value || 'medio';
+  // ---------- som (WebAudio, sem arquivos) ----------
+  let audioCtx = null;
+  function beep(freq, dur = .08, type = 'square', vol = .05, slide = 0) {
+    if (muted) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + dur);
+      o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) { /* sem áudio */ }
+  }
+  function sfx(name) {
+    const s = {
+      select: () => beep(520, .05, 'sine', .04),
+      order: () => beep(380, .06, 'sine', .04),
+      hit: () => beep(180, .06, 'square', .035, -60),
+      shoot: () => beep(900, .07, 'sawtooth', .03, -500),
+      gather: () => beep(660, .06, 'sine', .04, 120),
+      train: () => { beep(440, .07, 'sine', .05); setTimeout(() => beep(660, .09, 'sine', .05), 80); },
+      build: () => beep(220, .1, 'triangle', .06),
+      error: () => beep(140, .15, 'square', .06),
+      pause: () => beep(300, .08, 'sine', .05),
+      win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .18, 'triangle', .06), i * 130)),
+      lose: () => [392, 330, 262, 196].forEach((f, i) => setTimeout(() => beep(f, .2, 'triangle', .06), i * 150))
+    };
+    (s[name] || (() => {}))();
+  }
 
   function rnd(seed) {
     let s = seed >>> 0;
@@ -139,9 +195,23 @@
   const canPay = (cost, owner = 'player') => { const r = state.res[owner]; return Object.entries(cost || {}).every(([k,v]) => r[k] >= v); };
   const pay = (cost, owner = 'player') => { if (!canPay(cost, owner)) return false; for (const [k,v] of Object.entries(cost || {})) state.res[owner][k] -= v; return true; };
   const tileToWorld = (tx, ty) => ({ x: tx * TILE + TILE/2, y: ty * TILE + TILE/2 });
+  const viewW = () => canvas.width / zoom;
+  const viewH = () => canvas.height / zoom;
   function screenToWorld(e) {
     const r = canvas.getBoundingClientRect();
-    return { x: (e.clientX - r.left) * canvas.width / r.width + cam.x, y: (e.clientY - r.top) * canvas.height / r.height + cam.y };
+    return { x: (e.clientX - r.left) * canvas.width / r.width / zoom + cam.x, y: (e.clientY - r.top) * canvas.height / r.height / zoom + cam.y };
+  }
+  // unidades já enfileiradas (a pop atual não as conta — sem isto o teto é furável)
+  const queuedPop = (owner = 'player') => state.buildings.filter(b => b.owner === owner).reduce((s, b) => s + b.train.reduce((t, j) => t + (TYPES[j.type].pop || 0), 0), 0);
+  const popWithQueue = (owner = 'player') => pop(owner) + queuedPop(owner);
+  // valida posição de construção: dentro do mapa, sem sobrepor construções nem recursos
+  function canPlace(x, y) {
+    const tx = clamp(Math.floor(x / TILE), 2, MAP_W - 3), ty = clamp(Math.floor(y / TILE), 2, MAP_H - 3);
+    const cx = tx * TILE + TILE / 2, cy = ty * TILE + TILE / 2, half = TILE; // construção 2×2 tiles
+    if (state.buildings.some(b => Math.abs(b.x - cx) < half + b.w / 2 && Math.abs(b.y - cy) < half + b.h / 2)) return false;
+    if (state.resources.some(r => Math.hypot(r.x - cx, r.y - cy) < half + 18)) return false;
+    if (state.units.some(u => Math.hypot(u.x - cx, u.y - cy) < half + 10)) return false;
+    return true;
   }
   function spawnParticle(x, y, color, text) {
     state.particles.push({ x, y, vy: -26, life: 1, max: 1, color, text, t: Math.random()*6 });
@@ -149,15 +219,21 @@
 
   function reset(seed = Date.now()) {
     const random = rnd(seed);
+    const d = DIFF[difficulty()] || DIFF.medio;
+    // bases em posições aleatórias (jogador no canto esquerdo, inimigo no direito, sempre longe um do outro)
+    const px = 4 + Math.floor(random() * 6), py = 4 + Math.floor(random() * 10);
+    const ex = MAP_W - 5 - Math.floor(random() * 6), ey = MAP_H - 5 - Math.floor(random() * 10);
     state = {
-      seed, time: 0, over: false, mapSeed: seed ^ 0x9e3779b9,
+      seed, time: 0, over: false, mapSeed: seed ^ 0x9e3779b9, difficulty: difficulty(),
+      baseP: { x: px, y: py }, baseE: { x: ex, y: ey },
       res: { player: { food: 320, wood: 320, gold: 120 }, enemy: { food: 240, wood: 240, gold: 150 } },
       popCap: { player: 14, enemy: 16 },
-      units: [], buildings: [], resources: [], particles: [], nextId: 1,
-      ai: { t: 0, wave: 80, train: 10, income: 15 },
+      units: [], buildings: [], resources: [], particles: [], projectiles: [], nextId: 1,
+      ai: { t: 0, wave: d.waveMin + random() * (d.waveMax - d.waveMin), train: 10, income: 15, villager: 20 },
       decor: []
     };
-    selected = null; buildMode = null; follow = false; state.battle = null; ui.toast.style.display = 'none';
+    selected = null; selection = []; buildMode = null; follow = false; paused = false; zoom = 1; state.battle = null; ui.toast.style.display = 'none';
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
 
     // decoração do mapa (flores, pedrinhas, tufos)
     for (let i = 0; i < 220; i++) {
@@ -166,21 +242,20 @@
       state.decor.push({ x: (tx + random()) * TILE, y: (ty + random()) * TILE, kind: Math.floor(random() * 4), o: random() * 10 });
     }
 
-    addCluster('tree', 8, 10, 16, random); addCluster('farm', 10, 14, 6, random); addCluster('hunt', 13, 9, 5, random); addCluster('gold', 13, 15, 5, random);
-    addCluster('tree', 35, 22, 16, random); addCluster('farm', 32, 19, 6, random); addCluster('hunt', 31, 24, 5, random); addCluster('gold', 30, 18, 5, random);
-    for (let i = 0; i < 16; i++) addCluster(['tree','hunt','farm','gold'][Math.floor(random()*4)], 5 + random()*34, 5 + random()*22, 2 + Math.floor(random()*3), random);
+    addCluster('tree', px, py + 4, 16, random); addCluster('farm', px + 5, py + 8, 6, random); addCluster('hunt', px + 8, py + 3, 5, random); addCluster('gold', px + 8, py + 9, 5, random);
+    addCluster('tree', ex, ey - 4, 16, random); addCluster('farm', ex - 6, ey - 6, 6, random); addCluster('hunt', ex - 7, ey - 2, 5, random); addCluster('gold', ex - 8, ey - 7, 5, random);
+    for (let i = 0; i < 16; i++) addCluster(['tree','hunt','farm','gold'][Math.floor(random()*4)], 3 + random() * (MAP_W - 6), 3 + random() * (MAP_H - 6), 2 + Math.floor(random()*3), random);
 
-    addBuilding('town', 'player', 5.5*TILE, 5.5*TILE);
-    addBuilding('barracks', 'player', 8.6*TILE, 6*TILE);
-    [ [4,8.4],[5.2,8.8],[6.4,8.4],[4.8,9.8],[6,9.8],[5.2,7.6] ].forEach(([x,y]) => addUnit('villager','player',x*TILE,y*TILE));
-    addBuilding('town', 'enemy', 38*TILE, 26*TILE);
-    addBuilding('barracks', 'enemy', 35*TILE, 25*TILE);
-    addUnit('villager','enemy',39*TILE,23*TILE); addUnit('villager','enemy',37*TILE,23*TILE);
+    addBuilding('town', 'player', px * TILE, py * TILE);
+    for (let i = 0; i < 6; i++) addUnit('villager', 'player', (px - 1 + (i % 3)) * TILE, (py + 2 + Math.floor(i / 3)) * TILE);
+    addBuilding('town', 'enemy', ex * TILE, ey * TILE);
+    addBuilding('barracks', 'enemy', (ex - 3) * TILE, (ey - 1) * TILE);
+    addUnit('villager', 'enemy', (ex + 1) * TILE, (ey - 3) * TILE); addUnit('villager', 'enemy', (ex - 1) * TILE, (ey - 3) * TILE);
 
-    cam.x = clamp(3*TILE - canvas.width/2, 0, MAP_W*TILE - canvas.width);
-    cam.y = clamp(2*TILE - canvas.height/2, 0, MAP_H*TILE - canvas.height);
-    setStatus('Boas-vindas! Você já tem 6 aldeões. Colete recursos e construa um quartel 🏕️ para treinar tropas.');
-    updateUI();
+    cam.x = clamp(px * TILE - viewW() / 2, 0, Math.max(0, MAP_W * TILE - viewW()));
+    cam.y = clamp(py * TILE - viewH() / 2, 0, Math.max(0, MAP_H * TILE - viewH()));
+    setStatus(`Boas-vindas! Você já tem 6 aldeões. Colete recursos e construa um quartel 🏕️ (custa 🪵150) para treinar tropas. Dificuldade: ${d.label}.`);
+    updatePauseBtn(); updateUI();
   }
 
   function addCluster(type, cx, cy, n, random) {
@@ -194,7 +269,7 @@
       state.resources.push({ id: state.nextId++, kind: 'resource', type, tx, ty, x: tx*TILE+TILE/2, y: ty*TILE+TILE/2, amount, maxAmount: amount, variant: Math.floor(random()*1000) });
     }
   }
-  function nearBase(tx, ty) { return Math.hypot(tx-5, ty-5.5) < 4 || Math.hypot(tx-38, ty-26) < 4; }
+  function nearBase(tx, ty) { return Math.hypot(tx - state.baseP.x, ty - state.baseP.y) < 4 || Math.hypot(tx - state.baseE.x, ty - state.baseE.y) < 4; }
   function addUnit(type, owner, x, y) {
     const t = TYPES[type];
     const u = { id: state.nextId++, kind: 'unit', type, owner, x, y, r: 11, hp: t.hp, maxHp: t.hp, target: null, action: 'idle', facing: 1, moving: false, phase: Math.random()*10, gatherT: 0, attackT: 0 };
@@ -203,7 +278,7 @@
   }
   function addBuilding(type, owner, x, y) {
     const t = TYPES[type];
-    const b = { id: state.nextId++, kind: 'building', type, owner, x, y, w: t.size*TILE, h: t.size*TILE, hp: t.hp, maxHp: t.hp, train: [], flash: 0 };
+    const b = { id: state.nextId++, kind: 'building', type, owner, x, y, w: t.size*TILE, h: t.size*TILE, hp: t.hp, maxHp: t.hp, train: [], flash: 0, rally: null };
     state.buildings.push(b);
     return b;
   }
@@ -213,28 +288,52 @@
   const setStatus = t => ui.status.textContent = t;
 
   function issue(target) {
-    if (!selected || selected.owner !== 'player' || state.over) return;
-    if (selected.kind === 'unit') {
-      if (selected.type === 'villager' && target && target.kind === 'resource' && target.amount > 0) {
-        selected.target = target; selected.action = 'gather';
-        setStatus(`${TYPES[selected.type].name} coletando ${label(target)}.`); return;
+    if (state.over || !target) return;
+    // construção selecionada: clique define o ponto de reunião das unidades novas
+    if (selected && selected.kind === 'building' && selected.owner === 'player') {
+      if (target.kind === 'point' || target.kind === 'resource') {
+        selected.rally = { x: target.x, y: target.y };
+        setStatus(`Ponto de reunião de ${TYPES[selected.type].name} definido.`);
+        sfx('order'); updateUI(); return;
       }
-      if (target && (target.kind === 'unit' || target.kind === 'building') && target.owner === 'enemy') {
-        selected.target = target; selected.action = 'attack';
-        setStatus(`${TYPES[selected.type].name} atacando ${label(target)}!`); return;
-      }
-      selected.target = { x: target.x, y: target.y, kind: 'point' }; selected.action = 'move';
-      setStatus('Movendo.');
     }
+    const units = selection.filter(u => u.kind === 'unit' && u.owner === 'player' && u.hp > 0);
+    if (!units.length) return;
+    let what = 'Movendo.';
+    for (const u of units) {
+      if (u.type === 'villager' && target.kind === 'resource' && target.amount > 0) {
+        u.target = target; u.action = 'gather'; what = `Aldeões coletando ${label(target)}.`;
+      } else if (target.kind === 'building' && target.owner === 'player' && target.hp < target.maxHp && u.type === 'villager') {
+        u.target = target; u.action = 'build'; what = 'Reparando construção.';
+      } else if ((target.kind === 'unit' || target.kind === 'building') && target.owner === 'enemy') {
+        u.target = target; u.action = 'attack'; what = `Atacando ${label(target)}!`;
+      } else {
+        // formação simples: unidades vizinhas ao alvo, em vez de todas empilhadas no mesmo ponto
+        const i = units.indexOf(u);
+        u.target = { x: target.x + (i % 3 - 1) * 22, y: target.y + (Math.floor(i / 3) % 2) * 18 - 9, kind: 'point' };
+        u.action = 'move';
+      }
+    }
+    setStatus(what); sfx('order');
+  }
+  function stopSelection() {
+    for (const u of selection) if (u.kind === 'unit') { u.action = 'idle'; u.target = null; }
+    setStatus('Unidades paradas.');
+  }
+  function repairBuilding(b) {
+    const v = state.units.filter(u => u.owner === 'player' && u.type === 'villager' && u.hp > 0)
+      .sort((a, c) => dist(a, b) - dist(c, b))[0];
+    if (!v) { setStatus('Nenhum aldeão disponível para reparar.'); sfx('error'); return; }
+    v.target = b; v.action = 'build'; setStatus('Aldeão a caminho para reparar.'); sfx('order');
   }
 
   function train(building, type) {
     if (!building || building.owner !== 'player') return;
-    if (pop('player') + (TYPES[type].pop || 0) > state.popCap.player) return setStatus('População cheia!');
-    if (!pay(TYPES[type].cost)) return setStatus('Recursos insuficientes.');
+    if (popWithQueue('player') + (TYPES[type].pop || 0) > state.popCap.player) { setStatus('População cheia!'); sfx('error'); return; }
+    if (!pay(TYPES[type].cost)) { setStatus('Recursos insuficientes.'); sfx('error'); return; }
     const time = type === 'villager' ? 4 : 5.5;
     building.train.push({ type, t: time, total: time });
-    setStatus(`Treinando ${TYPES[type].name}...`); updateUI();
+    setStatus(`Treinando ${TYPES[type].name}...`); sfx('order'); updateUI();
   }
   function startBuild(type) {
     if (!selected || selected.type !== 'villager') return;
@@ -245,13 +344,14 @@
   function placeBuilding(x, y) {
     if (!buildMode || !selected || selected.type !== 'villager') return;
     const type = buildMode;
-    if (!pay(TYPES[type].cost)) { buildMode = null; return setStatus('Madeira insuficiente.'); }
+    if (!canPlace(x, y)) { setStatus('Espaço ocupado! Escolha um local livre, longe de construções e recursos.'); sfx('error'); return; }
+    if (!pay(TYPES[type].cost)) { buildMode = null; setStatus('Madeira insuficiente.'); sfx('error'); return; }
     const tx = clamp(Math.floor(x / TILE), 2, MAP_W-3), ty = clamp(Math.floor(y / TILE), 2, MAP_H-3);
     const p = tileToWorld(tx, ty);
     const b = addBuilding(type, 'player', p.x, p.y);
     b.hp = Math.floor(b.maxHp * .3);
     selected.target = b; selected.action = 'build'; buildMode = null;
-    setStatus('Aldeão construindo Quartel...'); updateUI();
+    setStatus('Aldeão construindo Quartel...'); sfx('build'); updateUI();
   }
 
   // ---------- update ----------
@@ -260,13 +360,53 @@
     state.time += dt;
     updateCamera(dt);
     for (const u of state.units) updateUnit(u, dt);
+    separateUnits();
     for (const b of state.buildings) updateBuilding(b, dt);
+    updateProjectiles(dt);
     state.particles = state.particles.filter(p => (p.life -= dt) > 0);
     state.particles.forEach(p => p.y += p.vy * dt);
     updateBattle();
     updateAI(dt);
     cleanup();
     checkEnd();
+    saveTimer += dt;
+    if (saveTimer >= 5) { saveTimer = 0; saveGame(); }
+  }
+  // empurra unidades que se sobrepõem e mantém fora de construções (sem pathfinding, mas sem atravessar paredes)
+  function separateUnits() {
+    for (let i = 0; i < state.units.length; i++) {
+      const u = state.units[i];
+      for (let j = i + 1; j < state.units.length; j++) {
+        const v = state.units[j];
+        const dx = v.x - u.x, dy = v.y - u.y, d = Math.hypot(dx, dy);
+        if (d > 0.01 && d < 18) {
+          const push = (18 - d) / 2, nx = dx / d, ny = dy / d;
+          u.x -= nx * push; u.y -= ny * push; v.x += nx * push; v.y += ny * push;
+        }
+      }
+      for (const b of state.buildings) {
+        const hx = b.w / 2 + 8, hy = b.h / 2 + 8;
+        if (Math.abs(u.x - b.x) < hx && Math.abs(u.y - b.y) < hy) {
+          const pushX = hx - Math.abs(u.x - b.x), pushY = hy - Math.abs(u.y - b.y);
+          if (pushX < pushY) u.x += (u.x >= b.x ? pushX : -pushX); else u.y += (u.y >= b.y ? pushY : -pushY);
+        }
+      }
+      u.x = clamp(u.x, 12, MAP_W * TILE - 12); u.y = clamp(u.y, 12, MAP_H * TILE - 12);
+    }
+  }
+  function updateProjectiles(dt) {
+    for (const p of state.projectiles) {
+      const t = p.target;
+      if (!t || t.hp <= 0) { p.dead = true; continue; }
+      const dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy);
+      if (d < 10) {
+        t.hp -= p.dmg; t.flash = .2; t.lastHitBy = p.ownerUnit; t.lastHitAt = state.time;
+        spawnParticle(t.x, t.y - 18, '#fff3b0', '💥');
+        if (t.hp <= 0 && p.ownerUnit) sfx('hit');
+        p.dead = true;
+      } else { p.x += dx / d * p.speed * dt; p.y += dy / d * p.speed * dt; }
+    }
+    state.projectiles = state.projectiles.filter(p => !p.dead);
   }
   function updateBattle() {
     // batalha = unidades inimigas de lados opostos atacando próximas uma da outra
@@ -286,17 +426,21 @@
       ui.alertText.textContent = '⚔️ Batalha em andamento!';
     } else ui.alert.style.display = 'none';
   }
-  function focus(x, y) { cam.x = clamp(x - canvas.width/2, 0, MAP_W*TILE - canvas.width); cam.y = clamp(y - canvas.height/2, 0, MAP_H*TILE - canvas.height); }
+  function clampCam() {
+    cam.x = clamp(cam.x, 0, Math.max(0, MAP_W * TILE - viewW()));
+    cam.y = clamp(cam.y, 0, Math.max(0, MAP_H * TILE - viewH()));
+  }
+  function focus(x, y) { cam.x = x - viewW() / 2; cam.y = y - viewH() / 2; clampCam(); }
   function updateCamera(dt) {
     if (follow && selected && selected.kind === 'unit' && selected.hp > 0) {
-      cam.x += (selected.x - canvas.width/2 - cam.x) * Math.min(1, dt * 4);
-      cam.y += (selected.y - canvas.height/2 - cam.y) * Math.min(1, dt * 4);
+      cam.x += (selected.x - viewW() / 2 - cam.x) * Math.min(1, dt * 4);
+      cam.y += (selected.y - viewH() / 2 - cam.y) * Math.min(1, dt * 4);
     } else {
-      const pad = 30, speed = 450 * dt;
-      if (mouse.sx < pad) cam.x -= speed; if (mouse.sx > canvas.width - pad) cam.x += speed;
-      if (mouse.sy < pad) cam.y -= speed; if (mouse.sy > canvas.height - pad) cam.y += speed;
+      const pad = 30, panSpeed = 450 * dt / zoom;
+      if (mouse.sx < pad) cam.x -= panSpeed; if (mouse.sx > canvas.width - pad) cam.x += panSpeed;
+      if (mouse.sy < pad) cam.y -= panSpeed; if (mouse.sy > canvas.height - pad) cam.y += panSpeed;
     }
-    cam.x = clamp(cam.x, 0, MAP_W*TILE - canvas.width); cam.y = clamp(cam.y, 0, MAP_H*TILE - canvas.height);
+    clampCam();
   }
   function updateUnit(u, dt) {
     if (u.hp <= 0) return;
@@ -317,7 +461,7 @@
           r.amount -= take;
           state.res[u.owner][RES_INFO[r.type].kind] += take;
           spawnParticle(u.x, u.y - 16, RES_INFO[r.type].kind === 'gold' ? '#ffd166' : RES_INFO[r.type].kind === 'wood' ? '#a9744b' : '#68e391', '+' + take);
-          if (u.owner === 'player') updateUI();
+          if (u.owner === 'player') { updateUI(); sfx('gather'); }
         }
       }
     }
@@ -327,7 +471,13 @@
       else if (dist(u, b) > 38) moveToward(u, b, t.speed, dt, 34);
       else {
         u.gatherT += dt;
-        if (u.gatherT >= .5) { u.gatherT = 0; b.hp = Math.min(b.maxHp, b.hp + 40); spawnParticle(b.x + (Math.random()-.5)*20, b.y - 20, '#ffd166', '🔨'); }
+        if (u.gatherT >= .5) {
+          u.gatherT = 0;
+          const was = b.hp;
+          b.hp = Math.min(b.maxHp, b.hp + 40);
+          spawnParticle(b.x + (Math.random() - .5) * 20, b.y - 20, '#ffd166', '🔨');
+          if (u.owner === 'player' && was < b.maxHp && b.hp >= b.maxHp) { setStatus(`${TYPES[b.type].name} pronto!`); sfx('build'); }
+        }
       }
     }
     if (u.action === 'attack') {
@@ -339,9 +489,14 @@
         else {
           u.facing = e.x >= u.x ? 1 : -1;
           if (u.attackT <= 0) {
-            e.hp -= t.dmg; e.flash = .2; e.lastHitBy = u; e.lastHitAt = state.time;
-            if (t.range < 60) spawnParticle(e.x, e.y - 18, '#ffffff', '💥');
-            else spawnParticle(e.x, e.y - 18, '#fff3b0', '➶');
+            if (t.range < 60) {
+              e.hp -= t.dmg; e.flash = .2; e.lastHitBy = u; e.lastHitAt = state.time;
+              spawnParticle(e.x, e.y - 18, '#ffffff', '💥');
+              if (u.owner === 'player') sfx('hit');
+            } else {
+              state.projectiles.push({ x: u.x, y: u.y - 10, target: e, dmg: t.dmg, speed: 340, ownerUnit: u });
+              if (u.owner === 'player') sfx('shoot');
+            }
             u.attackT = t.cd;
           }
         }
@@ -384,35 +539,46 @@
     if (b.train[0].t <= 0) {
       const job = b.train.shift();
       const dir = b.owner === 'player' ? 1 : -1;
-      const u = addUnit(job.type, b.owner, b.x + dir * (b.w/2 + 26), b.y + b.h/2 + 14);
+      const u = addUnit(job.type, b.owner, b.x + dir * (b.w / 2 + 26), b.y + b.h / 2 + 14);
       u.facing = dir;
-      if (b.owner === 'player') { if (!selected) selected = u; setStatus(`${TYPES[job.type].name} pronto!`); updateUI(); }
+      if (b.rally) { u.target = { x: b.rally.x, y: b.rally.y, kind: 'point' }; u.action = 'move'; }
+      if (b.owner === 'player') { if (!selection.length) { selected = u; selection = [u]; } setStatus(`${TYPES[job.type].name} pronto!`); sfx('train'); updateUI(); }
       spawnParticle(b.x, b.y - 24, '#fff', TYPES[job.type].icon);
     }
   }
   function updateAI(dt) {
-    state.ai.t += dt; state.ai.train -= dt; state.ai.wave -= dt;
+    const d = DIFF[state.difficulty] || DIFF.medio;
+    state.ai.t += dt; state.ai.train -= dt; state.ai.wave -= dt; state.ai.villager -= dt;
+    // renda passiva menor que a coleta real (antes era grátis e ilimitada em relação à dificuldade)
     if (state.ai.income <= 0) {
-      state.res.enemy.food += 14; state.res.enemy.wood += 9; state.res.enemy.gold += 8;
+      state.res.enemy.food += d.aiFood; state.res.enemy.wood += d.aiWood; state.res.enemy.gold += d.aiGold;
       state.ai.income = 15;
     } else state.ai.income -= dt;
+    const et = state.buildings.find(b => b.owner === 'enemy' && b.type === 'town');
+    if (et && state.ai.villager <= 0 && popWithQueue('enemy') < state.popCap.enemy && canPay(TYPES.villager.cost, 'enemy')) {
+      pay(TYPES.villager.cost, 'enemy'); et.train.push({ type: 'villager', t: 4, total: 4 });
+      state.ai.villager = 25 + Math.random() * 10;
+    }
     const eb = state.buildings.find(b => b.owner === 'enemy' && b.type === 'barracks');
-    if (eb && state.ai.train <= 0 && pop('enemy') < Math.min(9, state.popCap.enemy)) {
+    if (eb && state.ai.train <= 0 && popWithQueue('enemy') < Math.min(d.aiCap, state.popCap.enemy)) {
       const type = Math.random() < .55 ? 'infantry' : 'archer';
       if (canPay(TYPES[type].cost, 'enemy')) { pay(TYPES[type].cost, 'enemy'); eb.train.push({ type, t: 7, total: 7 }); }
-      state.ai.train = 16 + Math.random() * 8;
+      state.ai.train = d.trainEvery + Math.random() * 8;
     }
     if (state.ai.wave <= 0) {
       const army = state.units.filter(u => u.owner === 'enemy' && u.type !== 'villager');
-      const target = state.buildings.find(b => b.owner === 'player' && b.type === 'town') || state.buildings.find(b => b.owner === 'player');
-      // envia só parte do exército (o resto fica defendendo)
+      // ataca o centro ou um quartel do jogador (o quartel é o alvo mais frágil)
+      const barracks = state.buildings.filter(b => b.owner === 'player' && b.type === 'barracks');
+      const target = (barracks.length && Math.random() < .4 ? barracks[0] : null)
+        || state.buildings.find(b => b.owner === 'player' && b.type === 'town')
+        || state.buildings.find(b => b.owner === 'player');
+      // envia parte do exército (o resto fica defendendo); tamanho cresce com a dificuldade
       if (target && army.length >= 3) {
-        const count = Math.min(army.length, 2 + Math.floor(Math.random() * 2));
-        const group = army.slice(0, count);
-        group.forEach(u => { u.target = target; u.action = 'attack'; });
+        const count = Math.min(army.length, d.waveSize + Math.floor(Math.random() * 2));
+        army.slice(0, count).forEach(u => { u.target = target; u.action = 'attack'; });
         setStatus('⚠️ A aldeia inimiga lançou um ataque!');
       }
-      state.ai.wave = 80 + Math.random() * 40;
+      state.ai.wave = d.waveMin + Math.random() * (d.waveMax - d.waveMin);
     }
   }
   function nearest(arr, p) { let best = null, bd = Infinity; for (const a of arr) { const d = dist(a,p); if (d < bd) { bd=d; best=a; } } return best; }
@@ -420,7 +586,8 @@
     state.resources = state.resources.filter(r => r.amount > 0);
     state.units = state.units.filter(u => u.hp > 0);
     state.buildings = state.buildings.filter(b => b.hp > 0);
-    if (selected && selected.hp <= 0) selected = null;
+    selection = selection.filter(o => o && o.hp > 0);
+    if (selected && selected.hp <= 0) { selected = selection[0] || null; }
   }
   function checkEnd() {
     const pt = state.buildings.some(b => b.owner === 'player' && b.type === 'town');
@@ -429,9 +596,45 @@
   }
   function end(win) {
     state.over = true;
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    sfx(win ? 'win' : 'lose');
     ui.toastTitle.textContent = win ? 'Vitória! 🏆' : 'Derrota...';
     ui.toastText.textContent = win ? 'O castelo inimigo caiu. Sua aldeia domina o mapa!' : 'Seu Centro da Aldeia foi destruído. Fortaleça o exército antes de atacar!';
     ui.toast.style.display = 'block';
+  }
+  // ---------- salvar / continuar ----------
+  function saveGame() {
+    if (!state || state.over) return;
+    try {
+      const s = JSON.parse(JSON.stringify(state, (k, v) => k === 'lastHitBy' ? undefined : v));
+      s.particles = []; s.projectiles = [];
+      localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+    } catch (e) { /* armazenamento indisponível */ }
+  }
+  function loadSave() {
+    let raw = null;
+    try { raw = localStorage.getItem(SAVE_KEY); } catch (e) {}
+    if (!raw) return false;
+    try {
+      const s = JSON.parse(raw);
+      if (!s || !Array.isArray(s.units) || !Array.isArray(s.buildings)) return false;
+      state = s; state.over = false; state.battle = null;
+      selected = null; selection = []; buildMode = null; follow = false; paused = false; zoom = 1;
+      if (document.getElementById('difficulty').value !== state.difficulty) document.getElementById('difficulty').value = state.difficulty;
+      // reata os alvos (salvos como ids) aos objetos vivos
+      const byId = new Map();
+      [...state.units, ...state.buildings, ...state.resources].forEach(o => byId.set(o.id, o));
+      for (const u of state.units) {
+        if (u.target && typeof u.target === 'object' && u.target.id !== undefined && u.target.kind !== 'point') u.target = byId.get(u.target.id) || null;
+        if (u.target === null && u.action !== 'idle') { u.action = 'idle'; }
+      }
+      ui.toast.style.display = 'none';
+      cam.x = clamp(state.baseP.x * TILE - viewW() / 2, 0, Math.max(0, MAP_W * TILE - viewW()));
+      cam.y = clamp(state.baseP.y * TILE - viewH() / 2, 0, Math.max(0, MAP_H * TILE - viewH()));
+      setStatus('Partida anterior carregada! Continue a guerra. 🏰');
+      updatePauseBtn(); updateUI();
+      return true;
+    } catch (e) { return false; }
   }
 
   // ---------- input ----------
@@ -441,35 +644,102 @@
     for (let i = state.resources.length-1; i >= 0; i--) { const r = state.resources[i]; if (Math.hypot(r.x-x,r.y-y) <= 22) return r; }
     return { x, y, kind: 'point' };
   }
-  canvas.addEventListener('mousemove', e => { const p = screenToWorld(e); mouse = { ...p, sx: e.clientX, sy: e.clientY }; });
-  canvas.addEventListener('contextmenu', e => { e.preventDefault(); const p = screenToWorld(e); issue(hitTest(p.x,p.y)); });
-  let dragging = false;
-  canvas.addEventListener('pointerdown', e => { dragging = true; });
-  canvas.addEventListener('pointerup', e => {
-    if (!dragging) return;
-    dragging = false;
+  canvas.addEventListener('pointermove', e => {
     const p = screenToWorld(e);
-    if (buildMode) { placeBuilding(p.x, p.y); return; }
-    const obj = hitTest(p.x,p.y);
-    if (obj.owner === 'player') { selected = obj; setStatus(`${label(obj)} selecionado.`); updateUI(); }
-    else if (selected) issue(obj);
+    mouse = { ...p, sx: e.clientX, sy: e.clientY };
+    if (!drag) return;
+    const moved = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy);
+    if (moved > 8) drag.moved = true;
+    if (drag.pointerType !== 'mouse') {
+      // toque/pen: arrastar move a câmera (não seleciona)
+      cam.x = clamp(drag.camX - (e.clientX - drag.sx) / zoom, 0, Math.max(0, MAP_W * TILE - viewW()));
+      cam.y = clamp(drag.camY - (e.clientY - drag.sy) / zoom, 0, Math.max(0, MAP_H * TILE - viewH()));
+    }
   });
-  // duplo clique: seleciona e a câmera passa a seguir a unidade
-  canvas.addEventListener('dblclick', e => { const p = screenToWorld(e); const obj = hitTest(p.x,p.y); if (obj.kind === 'unit') { selected = obj; follow = true; updateUI(); setStatus(`Câmera seguindo ${TYPES[obj.type].name}.`); } });
+  canvas.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    const p = screenToWorld(e);
+    issue(hitTest(p.x, p.y));
+  });
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button === 2) return; // botão direito é ordem (contextmenu)
+    drag = { sx: e.clientX, sy: e.clientY, wx: screenToWorld(e).x, wy: screenToWorld(e).y, pointerType: e.pointerType || 'mouse', moved: false, shift: e.shiftKey, camX: cam.x, camY: cam.y };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointerup', e => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    const p = screenToWorld(e);
+    if (buildMode) { if (!d.moved) placeBuilding(p.x, p.y); return; }
+    if (d.pointerType === 'mouse' && d.moved) {
+      // seleção em retângulo (só unidades próprias)
+      const x0 = Math.min(d.wx, p.x), x1 = Math.max(d.wx, p.x), y0 = Math.min(d.wy, p.y), y1 = Math.max(d.wy, p.y);
+      const found = state.units.filter(u => u.owner === 'player' && u.x >= x0 && u.x <= x1 && u.y >= y0 && u.y <= y1);
+      if (d.shift) selection = [...new Set([...selection, ...found])];
+      else selection = found;
+      selected = selection[0] || null;
+      if (selection.length) { setStatus(`${selection.length} unidade(s) selecionada(s).`); sfx('select'); }
+      updateUI(); return;
+    }
+    if (d.moved) return; // foi arrasto de câmera (toque)
+    const obj = hitTest(p.x, p.y);
+    if (obj.owner === 'player') {
+      selected = obj; selection = [obj];
+      setStatus(`${label(obj)} selecionado.`);
+      sfx('select'); updateUI();
+    } else if (selected) issue(obj);
+  });
+  canvas.addEventListener('pointercancel', () => { drag = null; });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const before = screenToWorld(e);
+    zoom = clamp(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), .6, 1.8);
+    const after = screenToWorld(e);
+    cam.x += before.x - after.x; cam.y += before.y - after.y; clampCam();
+  }, { passive: false });
+  // duplo clique: seleciona e a câmera passa a seguir a unidade (só unidades próprias)
+  canvas.addEventListener('dblclick', e => {
+    const p = screenToWorld(e); const obj = hitTest(p.x, p.y);
+    if (obj.kind === 'unit' && obj.owner === 'player') { selected = obj; selection = [obj]; follow = true; updateUI(); setStatus(`Câmera seguindo ${TYPES[obj.type].name}.`); }
+  });
+  function togglePause() {
+    if (!state || state.over) return;
+    paused = !paused; sfx('pause'); updatePauseBtn();
+    setStatus(paused ? '⏸ Pausado.' : '▶ Continuando.');
+  }
+  function updatePauseBtn() { const b = document.getElementById('pauseBtn'); if (b) b.textContent = paused ? '▶ Continuar' : '⏸ Pausar'; }
+  function setSpeed(n) { speed = n; document.getElementById('speedBtn').textContent = `⏩ ${n}×`; }
   window.addEventListener('keydown', e => {
-    const step = 38;
-    if (e.key === 'Escape') { buildMode = null; selected = null; updateUI(); }
+    if (e.repeat && e.key !== ' ') return;
     const k = e.key.toLowerCase();
+    if (e.key === 'Escape') { buildMode = null; selected = null; selection = []; updateUI(); return; }
+    if (k === 'p') { togglePause(); return; }
+    if (k === '1') setSpeed(1);
+    if (k === '2') setSpeed(2);
+    if (k === '3') setSpeed(3);
+    if (k === 'h' && selection.length) stopSelection();
+    if (k === 'f' && selected && selected.kind === 'unit') { follow = !follow; updateUI(); }
+    if (k === 'q' && selected && selected.type === 'town') train(selected, 'villager');
+    if (k === 'i' && selected && selected.type === 'barracks') train(selected, 'infantry');
+    if (k === 'u' && selected && selected.type === 'barracks') train(selected, 'archer');
+    if (k === 'b' && selected && selected.type === 'villager') startBuild('barracks');
+    const step = 38;
     if (e.key === 'ArrowLeft' || k === 'a') cam.x -= step;
     if (e.key === 'ArrowRight' || k === 'd') cam.x += step;
     if (e.key === 'ArrowUp' || k === 'w') cam.y -= step;
     if (e.key === 'ArrowDown' || k === 's') cam.y += step;
+    clampCam();
   });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (!paused && state && !state.over) { paused = true; updatePauseBtn(); } saveGame(); }
+  });
+  window.addEventListener('beforeunload', saveGame);
 
   // ---------- UI ----------
   function updateUI() {
     if (!state) return;
-    ui.food.textContent = Math.floor(state.res.player.food); ui.wood.textContent = Math.floor(state.res.player.wood); ui.gold.textContent = Math.floor(state.res.player.gold); ui.pop.textContent = `${pop('player')}/${state.popCap.player}`;
+    ui.food.textContent = Math.floor(state.res.player.food); ui.wood.textContent = Math.floor(state.res.player.wood); ui.gold.textContent = Math.floor(state.res.player.gold); ui.pop.textContent = `${pop('player')}/${state.popCap.player}${queuedPop('player') ? ` (+${queuedPop('player')} na fila)` : ''}`;
     // aldeões parados (sem ordem ativa)
     const idle = state.units.filter(u => u.owner === 'player' && u.type === 'villager' && u.action === 'idle').length;
     ui.idle.textContent = idle;
@@ -483,16 +753,29 @@
     }
     ui.queue.textContent = parts.length ? parts.join(' · ') : '—';
     ui.cmds.innerHTML = ''; ui.hint.textContent = '';
-    if (!selected || selected.owner !== 'player') { ui.portrait.textContent = '❔'; ui.selName.textContent = 'Nada selecionado'; ui.selDesc.textContent = 'Clique em uma unidade ou construção azul.'; return; }
+    if (!selected || selected.owner !== 'player') { ui.portrait.textContent = '❔'; ui.selName.textContent = 'Nada selecionado'; ui.selDesc.textContent = 'Clique em uma unidade ou construção azul (arraste para selecionar várias).'; return; }
+    if (selection.length > 1) {
+      ui.portrait.textContent = '👥';
+      ui.selName.textContent = `${selection.length} unidades selecionadas`;
+      ui.selDesc.textContent = 'Clique no mapa para mover, em um recurso para coletar ou em um inimigo para atacar.';
+      addButton('🛑 Parar (H)', stopSelection);
+      addButton(follow ? '🎥 Parar de seguir' : '🎥 Seguir (F)', () => { follow = !follow; updateUI(); });
+      return;
+    }
     ui.portrait.textContent = TYPES[selected.type].icon; ui.selName.textContent = TYPES[selected.type].name;
     ui.selDesc.textContent = `Vida ${Math.ceil(selected.hp)}/${selected.maxHp}`;
-    if (selected.kind === 'unit') addButton(follow ? '🎥 Parar de seguir' : '🎥 Seguir com a câmera', () => { follow = !follow; updateUI(); });
-    if (selected.type === 'town') addButton('Criar aldeão 🍞50', () => train(selected, 'villager'), !canPay(TYPES.villager.cost) || pop('player')>=state.popCap.player);
-    if (selected.type === 'villager') addButton('Construir Quartel 🪵150', () => startBuild('barracks'), !canPay(TYPES.barracks.cost));
-    if (selected.type === 'barracks') {
-      addButton('Infantaria 🍞60 🟡30', () => train(selected, 'infantry'), !canPay(TYPES.infantry.cost) || pop('player')>=state.popCap.player || selected.hp < selected.maxHp*.9);
-      addButton('Arqueiro 🪵40 🟡40', () => train(selected, 'archer'), !canPay(TYPES.archer.cost) || pop('player')>=state.popCap.player || selected.hp < selected.maxHp*.9);
+    if (selected.kind === 'unit') {
+      addButton(follow ? '🎥 Parar de seguir' : '🎥 Seguir com a câmera', () => { follow = !follow; updateUI(); });
+      addButton('🛑 Parar (H)', stopSelection);
     }
+    if (selected.type === 'town') addButton('Criar aldeão 🍞50 (Q)', () => train(selected, 'villager'), !canPay(TYPES.villager.cost) || popWithQueue('player') >= state.popCap.player);
+    if (selected.type === 'villager') addButton('Construir Quartel 🪵150 (B)', () => startBuild('barracks'), !canPay(TYPES.barracks.cost));
+    if (selected.type === 'barracks') {
+      addButton('Infantaria 🍞60 🟡30 (I)', () => train(selected, 'infantry'), !canPay(TYPES.infantry.cost) || popWithQueue('player') >= state.popCap.player || selected.hp < selected.maxHp * .9);
+      addButton('Arqueiro 🪵40 🟡40 (U)', () => train(selected, 'archer'), !canPay(TYPES.archer.cost) || popWithQueue('player') >= state.popCap.player || selected.hp < selected.maxHp * .9);
+    }
+    if (selected.kind === 'building' && selected.hp < selected.maxHp) addButton('🔧 Reparar com aldeão', () => repairBuilding(selected));
+    if (selected.kind === 'building') ui.hint.textContent = 'Clique no mapa para definir o ponto de reunião das unidades novas.';
     if (selected.train && selected.train.length) ui.hint.textContent = `Fila: ${selected.train.map(j => TYPES[j.type].name).join(', ')} (${Math.ceil(selected.train[0].t)}s)`;
     if (buildMode) ui.hint.textContent = 'Clique no mapa para posicionar. Esc cancela.';
   }
@@ -638,7 +921,12 @@
     ctx.restore();
     // barra de vida
     if (prog < 1 || b.flash > 0) hpbar(b, b.x - b.w/2, b.y - b.h/2 - 10, b.w);
-    if (selected === b) selectRing(b.x, b.y - 4, Math.max(b.w, b.h) * .68, blue);
+    if (selection.includes(b)) selectRing(b.x, b.y - 4, Math.max(b.w, b.h) * .68, blue);
+    if (b.rally && blue) {
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(b.rally.x, b.rally.y - 14); ctx.lineTo(b.rally.x, b.rally.y); ctx.stroke();
+      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.moveTo(b.rally.x, b.rally.y - 14); ctx.lineTo(b.rally.x + 12, b.rally.y - 11); ctx.lineTo(b.rally.x, b.rally.y - 8); ctx.closePath(); ctx.fill();
+    }
     // progresso de treino
     if (b.train.length) {
       const j = b.train[0], p = 1 - j.t / j.total;
@@ -692,7 +980,7 @@
     ctx.restore();
     // barra de vida quando ferido
     if (u.hp < u.maxHp) hpbar(u, u.x - 13, u.y - 24, 26);
-    if (selected === u) selectRing(u.x, u.y - 4, 17, blue);
+    if (selection.includes(u)) selectRing(u.x, u.y - 4, 17, blue);
     if (u.target && u.action !== 'idle') {
       ctx.strokeStyle = blue ? 'rgba(120,200,255,.4)' : 'rgba(255,120,120,.35)';
       ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(u.target.x, u.target.y); ctx.stroke(); ctx.setLineDash([]);
@@ -718,60 +1006,106 @@
     ctx.globalAlpha = 1;
   }
   function drawBuildGhost() {
-    const p = mouse.x ? { x: mouse.x, y: mouse.y } : { x: cam.x + canvas.width/2, y: cam.y + canvas.height/2 };
-    const tx = clamp(Math.floor(p.x / TILE), 2, MAP_W-3) * TILE + TILE/2;
-    const ty = clamp(Math.floor(p.y / TILE), 2, MAP_H-3) * TILE + TILE/2;
+    const p = mouse.x ? { x: mouse.x, y: mouse.y } : { x: cam.x + viewW() / 2, y: cam.y + viewH() / 2 };
+    const tx = clamp(Math.floor(p.x / TILE), 2, MAP_W - 3) * TILE + TILE / 2;
+    const ty = clamp(Math.floor(p.y / TILE), 2, MAP_H - 3) * TILE + TILE / 2;
+    const ok = canPlace(tx, ty) && canPay(TYPES[buildMode].cost);
     ctx.globalAlpha = .6;
-    ctx.fillStyle = canPay(TYPES[buildMode].cost) ? '#ffd166' : '#ff6b6b';
-    ctx.fillRect(tx - TILE, ty - TILE, TILE*2, TILE*2);
+    ctx.fillStyle = ok ? '#ffd166' : '#ff6b6b';
+    ctx.fillRect(tx - TILE, ty - TILE, TILE * 2, TILE * 2);
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = '#fff'; ctx.setLineDash([5,4]); ctx.strokeRect(tx - TILE, ty - TILE, TILE*2, TILE*2); ctx.setLineDash([]);
+    ctx.strokeStyle = '#fff'; ctx.setLineDash([5, 4]); ctx.strokeRect(tx - TILE, ty - TILE, TILE * 2, TILE * 2); ctx.setLineDash([]);
+  }
+  function drawProjectiles() {
+    ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 2;
+    for (const p of state.projectiles) {
+      ctx.beginPath(); ctx.moveTo(p.x - 5, p.y); ctx.lineTo(p.x + 5, p.y); ctx.stroke();
+      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, TAU); ctx.fill();
+    }
+  }
+  function drawMinimap() {
+    const mm = document.getElementById('minimap');
+    if (!mm) return;
+    const mctx = mm.getContext('2d');
+    const sx = mm.width / (MAP_W * TILE), sy = mm.height / (MAP_H * TILE);
+    mctx.fillStyle = '#2e4a28'; mctx.fillRect(0, 0, mm.width, mm.height);
+    mctx.fillStyle = 'rgba(255,255,255,.18)';
+    for (const r of state.resources) mctx.fillRect(r.x * sx - 1, r.y * sy - 1, 2, 2);
+    for (const b of state.buildings) { mctx.fillStyle = b.owner === 'player' ? '#72b7ff' : '#ff8a8a'; mctx.fillRect(b.x * sx - 2, b.y * sy - 2, 4, 4); }
+    for (const u of state.units) { mctx.fillStyle = u.owner === 'player' ? '#cfe8ff' : '#ffb3b3'; mctx.fillRect(u.x * sx - 1, u.y * sy - 1, 2, 2); }
+    mctx.strokeStyle = 'rgba(255,255,255,.7)'; mctx.lineWidth = 1;
+    mctx.strokeRect(cam.x * sx, cam.y * sy, viewW() * sx, viewH() * sy);
   }
 
   function draw() {
     ctx.fillStyle = '#355d2d'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.save(); ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
+    ctx.save(); ctx.scale(zoom, zoom); ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
     // tiles
     const x0 = clamp(Math.floor(cam.x / TILE), 0, MAP_W-1), y0 = clamp(Math.floor(cam.y / TILE), 0, MAP_H-1);
-    const x1 = clamp(Math.ceil((cam.x + canvas.width) / TILE), 0, MAP_W), y1 = clamp(Math.ceil((cam.y + canvas.height) / TILE), 0, MAP_H);
+    const x1 = clamp(Math.ceil((cam.x + viewW()) / TILE), 0, MAP_W), y1 = clamp(Math.ceil((cam.y + viewH()) / TILE), 0, MAP_H);
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       ctx.fillStyle = (x + y) % 2 ? '#396632' : '#3f7137';
       ctx.fillRect(x*TILE, y*TILE, TILE, TILE);
     }
-    // caminho de terra
+    // caminho de terra entre as duas bases
     ctx.strokeStyle = 'rgba(159, 108, 54, .5)'; ctx.lineWidth = 26; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(5*TILE, 5.5*TILE); ctx.bezierCurveTo(16*TILE, 10*TILE, 25*TILE, 20*TILE, 38*TILE, 26*TILE); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(state.baseP.x * TILE, state.baseP.y * TILE);
+    ctx.bezierCurveTo((state.baseP.x + 11) * TILE, (state.baseP.y + 4) * TILE, (state.baseE.x - 13) * TILE, (state.baseE.y - 6) * TILE, state.baseE.x * TILE, state.baseE.y * TILE); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,220,160,.12)'; ctx.lineWidth = 14;
-    ctx.beginPath(); ctx.moveTo(5*TILE, 5.5*TILE); ctx.bezierCurveTo(16*TILE, 10*TILE, 25*TILE, 20*TILE, 38*TILE, 26*TILE); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(state.baseP.x * TILE, state.baseP.y * TILE);
+    ctx.bezierCurveTo((state.baseP.x + 11) * TILE, (state.baseP.y + 4) * TILE, (state.baseE.x - 13) * TILE, (state.baseE.y - 6) * TILE, state.baseE.x * TILE, state.baseE.y * TILE); ctx.stroke();
     ctx.lineWidth = 1; ctx.lineCap = 'butt';
     drawDecor();
     const draws = [...state.resources, ...state.buildings, ...state.units]
       .map(o => ({ o, y: o.kind === 'resource' ? o.y + 18 : o.kind === 'building' ? o.y + o.h/2 : o.y + o.r }))
       .sort((a, b) => a.y - b.y);
     for (const { o } of draws) o.kind === 'resource' ? drawResource(o) : o.kind === 'building' ? drawBuilding(o) : drawUnit(o);
+    drawProjectiles();
     drawParticles();
     if (buildMode) drawBuildGhost();
+    if (drag && drag.pointerType === 'mouse' && drag.moved) {
+      const p = screenToWorld({ clientX: mouse.sx, clientY: mouse.sy });
+      ctx.fillStyle = 'rgba(255,209,102,.18)'; ctx.strokeStyle = '#ffd166'; ctx.setLineDash([5, 4]);
+      ctx.fillRect(Math.min(drag.wx, p.x), Math.min(drag.wy, p.y), Math.abs(p.x - drag.wx), Math.abs(p.y - drag.wy));
+      ctx.strokeRect(Math.min(drag.wx, p.x), Math.min(drag.wy, p.y), Math.abs(p.x - drag.wx), Math.abs(p.y - drag.wy));
+      ctx.setLineDash([]);
+    }
     ctx.restore();
+    drawMinimap();
   }
 
   function resize() {
     canvas.width = Math.floor(innerWidth); canvas.height = Math.floor(innerHeight);
     if (!state) return;
-    cam.x = clamp(cam.x, 0, MAP_W*TILE - canvas.width); cam.y = clamp(cam.y, 0, MAP_H*TILE - canvas.height);
+    clampCam();
   }
   window.addEventListener('resize', resize);
-  document.getElementById('newGame').onclick = () => reset();
-  document.getElementById('toastBtn').onclick = () => reset();
+  document.getElementById('newGame').onclick = () => { paused = false; updatePauseBtn(); reset(); };
+  document.getElementById('toastBtn').onclick = () => { paused = false; updatePauseBtn(); reset(); };
   document.getElementById('alertBtn').onclick = () => { if (state.battle) { focus(state.battle.x, state.battle.y); follow = false; updateUI(); } };
   document.getElementById('camHome').onclick = () => { const t = state.buildings.find(b => b.owner === 'player' && b.type === 'town'); if (t) { follow = false; focus(t.x, t.y); updateUI(); } };
   document.getElementById('camEnemy').onclick = () => { const t = state.buildings.find(b => b.owner === 'enemy' && b.type === 'town'); if (t) { follow = false; focus(t.x, t.y); updateUI(); } };
+  document.getElementById('pauseBtn').onclick = togglePause;
+  document.getElementById('speedBtn').onclick = () => setSpeed(speed >= 3 ? 1 : speed + 1);
+  document.getElementById('soundBtn').onclick = e => { muted = !muted; e.currentTarget.textContent = muted ? '🔇 Mudo' : '🔊 Som'; if (!muted) sfx('select'); };
+  document.getElementById('difficulty').onchange = () => { setStatus(`Dificuldade ${DIFF[difficulty()].label} — vale a partir do próximo mapa (botão “Novo mapa”).`); };
+  const mm = document.getElementById('minimap');
+  mm.addEventListener('pointerdown', e => {
+    const r = mm.getBoundingClientRect();
+    const wx = (e.clientX - r.left) / r.width * MAP_W * TILE;
+    const wy = (e.clientY - r.top) / r.height * MAP_H * TILE;
+    follow = false; focus(wx, wy);
+  });
 
   function loop(ts) {
-    const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts;
-    update(dt); draw();
+    const raw = Math.min(.05, (ts - last) / 1000 || 0); last = ts;
+    if (!paused) update(raw * speed);
+    draw();
     requestAnimationFrame(loop);
   }
-  resize(); reset(); requestAnimationFrame(loop);
+  resize();
+  if (!loadSave()) reset();
+  requestAnimationFrame(loop);
 })();
 </script>
 </body>
