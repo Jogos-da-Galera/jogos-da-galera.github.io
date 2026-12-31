@@ -48,6 +48,9 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
 // ---------- som ----------
 let AC = null, muted = false;
+try { muted = localStorage.getItem("qb-muted") === "1"; } catch (e) {}
+function setMuted(m) { muted = m; try { localStorage.setItem("qb-muted", muted ? "1" : "0"); } catch (e) {} }
+function lsGetStr(k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }
 function sfx(f, d, type, g, slide) {
   if (muted) return;
   try {
@@ -101,6 +104,10 @@ const VARIANTS = [
   }
 ];
 
+let selectedVariantId = lsGetStr("qb-last-variant", "praia");
+if (!VARIANTS.some(v => v.id === selectedVariantId)) selectedVariantId = "praia";
+function variantById(id) { return VARIANTS.find(v => v.id === id) || VARIANTS[0]; }
+
 const POWERS = [
   { id: "wide", letter: "W", color: "#3fae52", name: "raquete larga!" },
   { id: "laser", letter: "L", color: "#ff5d5d", name: "laser!" },
@@ -127,9 +134,17 @@ const COLS = 8, GAP = 4, PADX = 8, BH = 26, TOP = 64;
 const BTN = { pause: { x: W - 70, y: 6, w: 28, h: 26 }, mute: { x: W - 36, y: 6, w: 28, h: 26 } };
 const CARDS = VARIANTS.map((v, i) => ({ x: i % 2 === 0 ? 20 : 246, y: i < 2 ? 246 : 378, w: 214, h: 120, v }));
 
+function togglePause() {
+  if (!G) return;
+  if (G.state === "pause") { G.state = G.prevState || "play"; G.prevState = null; }
+  else if (G.state === "play" || G.state === "level") { G.prevState = G.state; G.state = "pause"; }
+  // qualquer outro estado ("over") não pausa nem resume
+}
 function startGame(v) {
+  selectedVariantId = v.id;
+  try { localStorage.setItem("qb-last-variant", v.id); } catch (e) {}
   G = {
-    v, state: "play", level: 1, score: 0, lives: 3, t: 0, overT: 0, stateT: 0,
+    v, state: "play", prevState: null, level: 1, score: 0, lives: 3, t: 0, overT: 0, stateT: 0,
     paddle: { x: W / 2, w: 88, bw: 88, y: H - 64, h: 16 },
     balls: [], blocks: [], drops: [], shots: [], parts: [], floats: [],
     pow: { laser: 0, slow: 0, wide: 0 }, lastShot: 0,
@@ -383,10 +398,15 @@ function renderMenu() {
 
   for (const cd of CARDS) {
     const hov = menuHover === cd.v.id;
-    ctx.fillStyle = hov ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.08)";
+    const sel = selectedVariantId === cd.v.id;
+    ctx.fillStyle = hov ? "rgba(255,255,255,.22)" : sel ? "rgba(255,212,92,.14)" : "rgba(255,255,255,.08)";
     rr(cd.x, cd.y, cd.w, cd.h, 12); ctx.fill();
-    ctx.strokeStyle = hov ? cd.v.accent : "rgba(255,255,255,.18)";
-    ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = hov || sel ? cd.v.accent : "rgba(255,255,255,.18)";
+    ctx.lineWidth = sel ? 3 : 2; ctx.stroke();
+    if (sel) {
+      ctx.fillStyle = "#ffd45c"; ctx.font = "bold 10px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("▶ ÚLTIMA JOGADA (Espaço)", cd.x + cd.w / 2, cd.y + 10);
+    }
     ctx.fillStyle = "#fff";
     ctx.font = "32px 'Segoe UI Emoji','Noto Color Emoji',serif";
     ctx.fillText(cd.v.emoji, cd.x + cd.w / 2, cd.y + 44);
@@ -647,18 +667,19 @@ addEventListener("keydown", e => {
   if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault();
   keys[k] = true;
   if (e.key === " ") {
-    if (!G) startGame(VARIANTS[0]);
+    if (!G) startGame(variantById(selectedVariantId));
     else if (G.state === "over" && G.overT > 0.4) G = null;
     else fire();
   }
-  if (k === "p" && G) G.state = G.state === "pause" ? "play" : "pause";
-  if (k === "m") muted = !muted;
+  if (k === "p") togglePause();
+  if (k === "m") setMuted(!muted);
 });
 addEventListener("keyup", e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   keys[k] = false;
 });
 canvas.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("visibilitychange", () => { if (document.hidden && G && (G.state === "play" || G.state === "level")) togglePause(); });
 
 function pxy(e) {
   const r = canvas.getBoundingClientRect();
@@ -674,9 +695,9 @@ canvas.addEventListener("pointerdown", e => {
     for (const cd of CARDS) if (inRect(p.x, p.y, cd)) { startGame(cd.v); sfx(600, 0.1, "triangle", 0.05); return; }
     return;
   }
-  if (inRect(p.x, p.y, BTN.pause)) { G.state = G.state === "pause" ? "play" : "pause"; return; }
-  if (inRect(p.x, p.y, BTN.mute)) { muted = !muted; return; }
-  if (G.state === "pause") { G.state = "play"; return; }
+  if (inRect(p.x, p.y, BTN.pause)) { togglePause(); return; }
+  if (inRect(p.x, p.y, BTN.mute)) { setMuted(!muted); return; }
+  if (G.state === "pause") { togglePause(); return; }
   if (G.state === "over" && G.overT > 0.4) { G = null; return; }
   fire();
 });

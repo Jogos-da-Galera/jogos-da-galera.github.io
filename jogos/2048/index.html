@@ -180,6 +180,8 @@
   </div>
   <div id="btns">
     <button id="btnNew">🔄 Novo jogo</button>
+    <button id="btnUndo">↩️ Desfazer (Z)</button>
+    <button id="btnSom">🔊 Som</button>
   </div>
   <p id="hint">Setas ou WASD para mover · deslize o dedo no tabuleiro no celular · combine tiles iguais para chegar a 2048!</p>
 
@@ -193,6 +195,7 @@
     const overlayText = document.getElementById("overlayText");
 
     const HIGH_KEY = "2048-high";
+    const SAVE_KEY = "2048-state";
     let highScore = Number(localStorage.getItem(HIGH_KEY) || 0);
     highEl.textContent = highScore;
 
@@ -202,6 +205,65 @@
     let won = false;
     let keepPlaying = false;
     let tileId = 0;
+    let lastGained = 0;
+    let history = [];
+    const tileEls = new Map(); // id -> elemento DOM reutilizado
+    let muted = false;
+    try { muted = localStorage.getItem("2048-mute") === "1"; } catch (e) {}
+    function atualizaBotaoSom() {
+      const b = document.getElementById("btnSom");
+      if (b) b.textContent = muted ? "🔇 Mudo" : "🔊 Som";
+    }
+    atualizaBotaoSom();
+
+    let audioCtx = null;
+    function beep(freq, dur, type, delay) {
+      if (muted) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const t0 = audioCtx.currentTime + (delay || 0);
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type || "square";
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.08, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(t0); osc.stop(t0 + dur);
+      } catch (e) {}
+    }
+    const somMover = () => beep(300, 0.05, "sine");
+    const somMesclar = () => beep(660, 0.08);
+    const somVence = () => { beep(523, 0.1); beep(659, 0.1, "square", 0.1); beep(784, 0.18, "square", 0.2); };
+    const somFim = () => { beep(200, 0.25, "sawtooth"); beep(120, 0.3, "sawtooth", 0.12); };
+
+    function saveState() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          tiles: tiles.map(t => ({ id: t.id, value: t.value, x: t.x, y: t.y })),
+          score, high: highScore, won, keepPlaying, tileId,
+        }));
+      } catch (e) {}
+    }
+    function loadSaved() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+        if (!s || !Array.isArray(s.tiles) || s.tiles.length < 2) return false;
+        tiles = s.tiles.map(t => ({ id: t.id, value: t.value, x: t.x, y: t.y, isNew: false, mergedFrom: false }));
+        score = s.score || 0;
+        if (typeof s.high === "number") highScore = s.high;
+        won = !!s.won; keepPlaying = !!s.keepPlaying; over = false;
+        tileId = s.tileId || tiles.reduce((m, t) => Math.max(m, t.id), 0);
+        return true;
+      } catch (e) { return false; }
+    }
+    function snapshot() {
+      return {
+        tiles: tiles.map(t => ({ id: t.id, value: t.value, x: t.x, y: t.y })),
+        score, won, keepPlaying, tileId,
+      };
+    }
 
     // posições exatas em CSS (padding + x*(cell + gap))
     function posOf(x, y) {
@@ -236,25 +298,31 @@
     }
 
     function render() {
-      // remove tiles que não existem mais
-      const dom = new Map();
-      for (const el of board.querySelectorAll(".tile")) dom.set(el.dataset.id, el);
-      for (const el of dom.values()) board.removeChild(el);
-
+      // Reutiliza nós por id: só cria novos, move os existentes (CSS transition anima)
+      const vivos = new Set();
       for (const t of tiles) {
-        const el = document.createElement("div");
+        vivos.add(t.id);
+        let el = tileEls.get(t.id);
+        if (!el) {
+          el = document.createElement("div");
+          el.dataset.id = t.id;
+          const inner = document.createElement("div");
+          inner.className = "inner";
+          el.appendChild(inner);
+          el._inner = inner;
+          tileEls.set(t.id, el);
+          board.appendChild(el);
+        }
         el.className = "tile " + tileClass(t.value) + (t.isNew ? " new" : "") + (t.mergedFrom ? " merged" : "");
-        el.dataset.id = t.id;
         const p = posOf(t.x, t.y);
         el.style.left = p.left;
         el.style.top = p.top;
-        const inner = document.createElement("div");
-        inner.className = "inner";
-        inner.textContent = t.value;
-        el.appendChild(inner);
-        board.appendChild(el);
+        el._inner.textContent = t.value;
         t.isNew = false;
         t.mergedFrom = false;
+      }
+      for (const [id, el] of [...tileEls]) {
+        if (!vivos.has(id)) { el.remove(); tileEls.delete(id); }
       }
       scoreEl.textContent = score;
       highEl.textContent = highScore;
@@ -303,11 +371,12 @@
         }
       }
       for (const t of tiles) { delete t.mergedThisMove; }
+      lastGained = moved ? gained : 0;
       if (moved) {
         score += gained;
         if (score > highScore) {
           highScore = score;
-          localStorage.setItem(HIGH_KEY, highScore);
+          try { localStorage.setItem(HIGH_KEY, highScore); } catch (e) {}
         }
       }
       return moved;
@@ -328,17 +397,23 @@
     function checkWin() {
       if (!won && tiles.some(t => t.value >= 2048)) {
         won = true;
+        somVence();
         showOverlay(
           "🏆 2048!",
           "Você venceu! Quer continuar subindo o placar?",
           true
         );
+        return true;
       }
+      return false;
     }
 
     function checkOver() {
+      // Se acabou de vencer, não mostra "Fim de jogo" por cima da vitória
+      if (won && !keepPlaying) return;
       if (!canMove()) {
         over = true;
+        somFim();
         showOverlay(
           "🏁 Fim de jogo!",
           "Pontuação: " + score,
@@ -360,15 +435,38 @@
 
     function step(dx, dy) {
       if (over || (won && !keepPlaying && overlay.classList.contains("show"))) return;
+      const snap = snapshot();
       if (move(dx, dy)) {
+        history.push(snap);
+        if (history.length > 100) history.shift();
+        if (lastGained > 0) somMesclar(); else somMover();
         spawnRandom();
         render();
         checkWin();
         checkOver();
+        saveState();
       }
     }
 
+    function undo() {
+      const snap = history.pop();
+      if (!snap) return;
+      tiles = snap.tiles.map(t => ({ id: t.id, value: t.value, x: t.x, y: t.y, isNew: false, mergedFrom: false }));
+      score = snap.score;
+      won = snap.won;
+      keepPlaying = snap.keepPlaying;
+      tileId = snap.tileId;
+      over = false;
+      hideOverlay();
+      render();
+      saveState();
+    }
+
     function reset() {
+      for (const el of [...tileEls.values()]) el.remove();
+      tileEls.clear();
+      history = [];
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
       tiles = [];
       tileId = 0;
       score = 0;
@@ -379,6 +477,7 @@
       spawnRandom();
       hideOverlay();
       render();
+      saveState();
     }
 
     // Teclado
@@ -393,6 +492,9 @@
         step(...map[e.key]);
       } else if (e.key === "r" || e.key === "R") {
         reset();
+      } else if (e.key === "z" || e.key === "Z" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z")) {
+        e.preventDefault();
+        undo();
       }
     });
 
@@ -432,12 +534,25 @@
 
     document.getElementById("btnNew").addEventListener("click", reset);
     document.getElementById("overlayNew").addEventListener("click", reset);
+    document.getElementById("btnUndo").addEventListener("click", undo);
+    document.getElementById("btnSom").addEventListener("click", () => {
+      muted = !muted;
+      try { localStorage.setItem("2048-mute", muted ? "1" : "0"); } catch (e) {}
+      atualizaBotaoSom();
+    });
     document.getElementById("overlayKeep").addEventListener("click", () => {
       keepPlaying = true;
       hideOverlay();
+      saveState();
     });
 
-    reset();
+    if (!loadSaved()) reset();
+    else {
+      hideOverlay();
+      render();
+      if (won && !keepPlaying) showOverlay("🏆 2048!", "Você venceu! Quer continuar subindo o placar?", true);
+      if (over || !canMove()) checkOver();
+    }
   </script>
 </body>
 </html>

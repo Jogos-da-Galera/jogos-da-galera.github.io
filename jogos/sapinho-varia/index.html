@@ -93,7 +93,12 @@
     <button class="theme-btn" data-t="2">🐸 Sapinho no Pantano</button>
     <button class="theme-btn" data-t="3">🦫 Capivara no Rio</button>
   </div>
-  <div id="hint">Toque ao lado do personagem para ele andar • Setas / WASD também 🐾</div>
+  <div id="controls" style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+    <button class="theme-btn" id="btnPause">⏸️ Pausar</button>
+    <button class="theme-btn" id="btnRestart">🔁 Reiniciar</button>
+    <button class="theme-btn" id="btnMute">🔊 Som</button>
+  </div>
+  <div id="hint">Toque ao lado do personagem para ele andar • Setas / WASD também • P pausa • R reinicia 🐾<br>Em temas de água, 🪵 troncos e 🐢 tartarugas flutuam: suba nelas para atravessar com segurança!</div>
 
 <script>
 (() => {
@@ -155,7 +160,11 @@
 
   // ---------- Áudio ----------
   let AC = null;
+  let muted = false;
+  try { muted = localStorage.getItem("sapinho-varia-muted") === "1"; } catch (e) {}
+  function setMuted(m) { muted = m; try { localStorage.setItem("sapinho-varia-muted", muted ? "1" : "0"); } catch (e) {} const b = document.getElementById("btnMute"); if (b) b.textContent = muted ? "🔇 Som" : "🔊 Som"; }
   function beep(freq, dur, type = "square", vol = 0.12, slide = 0) {
+    if (muted) return;
     try {
       if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
       const o = AC.createOscillator(), g = AC.createGain();
@@ -192,10 +201,13 @@
   // ---------- Estado ----------
   let themeIdx = 0;
   let state = "ready";        // ready | playing | dead | levelup | over
+  let paused = false;
   let level, target, delivered, score, lives, timeLeft;
   let player = { col: 5, row: 7 };
   let carrying = false;
   let rows = [];              // [{e, hw, sp, dir, items:[x...]}, ...]
+  let platforms = [];         // troncos/tartarugas seguros (temas de água): {row, x, hw, sp, dir, e}
+  let rideAccum = 0;         // deslocamento acumulado ao cavalgar uma plataforma
   let babies = [];            // [col, ...]
   let deadTimer = 0, levelTimer = 0, flash = 0, msgTimer = 0, newRec = false;
 
@@ -203,6 +215,20 @@
 
   function spawnRows() {
     const T = THEMES[themeIdx];
+    platforms = [];
+    if (T.water) {
+      // Plataformas seguras: troncos 🪵 e tartarugas 🐢 movendo-se como os
+      // perigos, mas sem machucar quem está sobre elas.
+      T.rows.forEach((cfg, ri) => {
+        for (let k = 0; k < 2; k++) {
+          platforms.push({
+            row: ri + 1, e: k === 0 ? "🪵" : "🐢", hw: 1.0,
+            sp: Math.max(18, cfg.sp * 0.45), dir: cfg.dir,
+            x: -M + k * (W / 2) + Math.random() * 60,
+          });
+        }
+      });
+    }
     rows = T.rows.map(cfg => {
       const span = W + 2 * M;
       const n = Math.ceil(span / (cfg.gap * CELL));
@@ -241,8 +267,16 @@
 
   function startGame() {
     resetGame();
+    paused = false;
     state = "playing";
     beep(440, 0.1, "sine", 0.12);
+  }
+  function togglePause() {
+    if (state !== "playing") return;
+    paused = !paused;
+    const b = document.getElementById("btnPause");
+    if (b) b.textContent = paused ? "▶️ Continuar" : "⏸️ Pausar";
+    beep(paused ? 300 : 500, 0.08, "sine", 0.08);
   }
 
   // ---------- Lógica ----------
@@ -294,6 +328,7 @@
   }
 
   function update(dt) {
+    if (paused) return;
     flash = Math.max(0, flash - dt);
     if (state === "dead") {
       deadTimer -= dt;
@@ -332,16 +367,27 @@
         if (r.dir < 0 && r.items[i] < -M) r.items[i] += W + 2 * M;
       }
     }
+    // plataformas seguras (troncos/tartarugas) se movem como os perigos
+    for (const p of platforms) {
+      p.x += p.dir * p.sp * mul * dt;
+      if (p.dir > 0 && p.x > W + M) p.x -= W + 2 * M;
+      if (p.dir < 0 && p.x < -M) p.x += W + 2 * M;
+    }
 
-    // colisão
+    // colisão: sobre uma plataforma segura, perigos da linha não atingem
     const pc = player.col * CELL + CELL / 2;
-    for (let ri = 0; ri < 4; ri++) {
-      if (player.row === ri + 1) {
-        const r = rows[ri];
-        for (const x of r.items) {
-          if (Math.abs(x - pc) < r.hw * CELL * 0.28) {
-            die();
-            return;
+    const riding = platforms.find(p => p.row === player.row && Math.abs(p.x - pc) < p.hw * CELL * 0.55);
+    if (riding) {
+      rideAccum += riding.dir * riding.sp * mul * dt;
+      if (rideAccum >= CELL / 2) { player.col = Math.min(COLS - 1, player.col + 1); rideAccum = 0; }
+      else if (rideAccum <= -CELL / 2) { player.col = Math.max(0, player.col - 1); rideAccum = 0; }
+    } else {
+      rideAccum = 0;
+      for (let ri = 0; ri < 4; ri++) {
+        if (player.row === ri + 1) {
+          const r = rows[ri];
+          for (const x of r.items) {
+            if (Math.abs(x - pc) < r.hw * CELL * 0.28) { die(); return; }
           }
         }
       }
@@ -392,18 +438,23 @@
     ctx.fillStyle = safe;                              // linha 7 (início)
     ctx.fillRect(0, rowY(7), W, CELL);
 
-    // casa
-    drawEmoji(T.home, W / 2, rowY(0) + CELL / 2, 30);
-    ctx.fillStyle = "rgba(255,255,255,0.7)";
+    // casa + contador visível (pill no topo, y = 14)
+    drawEmoji(T.home, W / 2, rowY(0) + CELL / 2 + 4, 28);
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.fillRect(W / 2 - 28, 5, 56, 18);
+    ctx.fillStyle = "#fff";
     ctx.font = "bold 12px 'Segoe UI',sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(`${delivered} / ${target}`, W / 2, rowY(0) - 2);
+    ctx.fillText(`${delivered} / ${target}`, W / 2, 14);
 
     // filhotes
     for (const c of babies) {
       drawEmoji(T.baby, c * CELL + CELL / 2, rowY(6) + CELL / 2, 22);
     }
+
+    // plataformas seguras (troncos/tartarugas) — desenhadas antes dos perigos
+    for (const p of platforms) drawEmoji(p.e, p.x, rowY(p.row) + CELL / 2, 30);
 
     // perigos
     for (let i = 0; i < rows.length; i++) {
@@ -425,7 +476,13 @@
 
     // overlays
     ctx.textAlign = "center";
-    if (state === "ready") {
+    if (paused) {
+      overlay(0.7);
+      ctx.fillStyle = "#fff"; ctx.font = "bold 24px 'Segoe UI',sans-serif";
+      ctx.fillText("PAUSADO", W / 2, 140);
+      ctx.font = "14px 'Segoe UI',sans-serif"; ctx.fillStyle = "#e8e0ff";
+      ctx.fillText("P ou o botão Pausar para continuar", W / 2, 168);
+    } else if (state === "ready") {
       overlay(0.72);
       drawEmoji(T.player, W / 2, 118, 44);
       ctx.fillStyle = "#fff";
@@ -495,18 +552,20 @@
 
   // ---------- Controles ----------
   function startOrRestart() {
-    if (state === "ready") startGame();
-    else if (state === "over") { resetGame(); state = "ready"; beep(330, 0.08, "sine", 0.1); }
+    // Um único toque em "JOGAR DE NOVO" já reinicia e joga (sem tela ready).
+    if (state === "ready" || state === "over") startGame();
   }
 
   window.addEventListener("keydown", e => {
     const k = e.key;
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(k)) e.preventDefault();
+    if (k === "p" || k === "P") { togglePause(); return; }
+    if (k === "r" || k === "R") { startGame(); return; }
     if (state === "ready" || state === "over") {
       if (k === " " || k === "Enter") startOrRestart();
       return;
     }
-    if (state !== "playing") return;
+    if (state !== "playing" || paused) return;
     if (k === "ArrowUp" || k === "w" || k === "W") movePlayer(0, -1);
     else if (k === "ArrowDown" || k === "s" || k === "S") movePlayer(0, 1);
     else if (k === "ArrowLeft" || k === "a" || k === "A") movePlayer(-1, 0);
@@ -520,7 +579,7 @@
     const x = (t.clientX - rect.left) * (W / rect.width);
     const y = (t.clientY - rect.top) * (H / rect.height);
     if (state === "ready" || state === "over") { startOrRestart(); return; }
-    if (state !== "playing") return;
+    if (state !== "playing" || paused) return;
     const px = player.col * CELL + CELL / 2;
     const py = rowY(player.row) + CELL / 2;
     const dx = x - px, dy = y - py;
@@ -537,12 +596,18 @@
   btns.forEach(b => b.addEventListener("click", () => {
     themeIdx = +b.dataset.t;
     btns.forEach(x => x.classList.toggle("sel", x === b));
+    paused = false;
+    const pb = document.getElementById("btnPause"); if (pb) pb.textContent = "⏸️ Pausar";
     resetGame();
     state = "ready";
     hud();
     beep(392, 0.08, "sine", 0.1);
   }));
 
+  document.getElementById("btnPause").addEventListener("click", togglePause);
+  document.getElementById("btnRestart").addEventListener("click", startGame);
+  document.getElementById("btnMute").addEventListener("click", () => setMuted(!muted));
+  setMuted(muted);
   resetGame();
   hud();
 })();

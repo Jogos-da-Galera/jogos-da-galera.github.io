@@ -56,6 +56,10 @@
     }
     #hint { color: #b9d9a8; font-size: 0.85rem; text-align: center; }
 
+    /* erro de contexto (WebGL / canvas indisponível) */
+    #gl-error { z-index: 40; }
+    #gl-error .btn { background: linear-gradient(180deg, #84cc16, #4d7c0f); }
+
     /* ---------- Overlays ---------- */
     .overlay {
       position: fixed;
@@ -173,6 +177,14 @@
     <button class="btn" id="btn-next">Próximo nível →</button>
   </div>
 
+  <!-- Erro de contexto / WebGL indisponível -->
+  <div id="gl-error" class="overlay hidden" role="alertdialog" aria-labelledby="gl-error-title">
+    <h2 id="gl-error-title">😢 WebGL indisponível / contexto perdido</h2>
+    <p>WebGL indisponível / contexto perdido — atualize a página, feche outras abas, ative aceleração de hardware nas configurações do navegador, ou tente outro navegador.</p>
+    <p id="gl-error-detail" style="font-size:0.85rem;opacity:.75"></p>
+    <button class="btn" id="gl-reload" type="button">🔄 Recarregar página</button>
+  </div>
+
   <!-- Game over -->
   <div id="gameover" class="overlay hidden">
     <h2>💀 Fim de jogo</h2>
@@ -191,8 +203,50 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist  = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
-const VIEW_W = canvas.width, VIEW_H = canvas.height;
+let ctx = null;
+try { ctx = canvas.getContext("2d"); } catch (e) { ctx = null; }
+const VIEW_W = 900, VIEW_H = 600;
+let contextLost = false;
+let dprScale = Math.min(window.devicePixelRatio || 1, 2);
+let slowFrames = 0;
+function showCtxError(detail) {
+  const el = document.getElementById("gl-error");
+  if (el) el.classList.remove("hidden");
+  const d = document.getElementById("gl-error-detail");
+  if (d) d.textContent = detail ? String(detail) : "";
+}
+function hideCtxError() {
+  const el = document.getElementById("gl-error");
+  if (el) el.classList.add("hidden");
+}
+document.getElementById("gl-reload").addEventListener("click", () => location.reload());
+function applyDpr() {
+  if (!ctx) return;
+  canvas.width = Math.round(VIEW_W * dprScale);
+  canvas.height = Math.round(VIEW_H * dprScale);
+  canvas.style.width = VIEW_W + "px";
+  ctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
+}
+function onContextLost(e) {
+  if (e) e.preventDefault();
+  contextLost = true;
+  showCtxError("O contexto do canvas foi perdido durante o jogo.");
+}
+function onContextRestored() {
+  contextLost = false;
+  try {
+    if (!ctx) ctx = canvas.getContext("2d");
+    applyDpr();
+    hideCtxError();
+  } catch (err) {
+    showCtxError(err && err.message ? err.message : String(err));
+  }
+}
+canvas.addEventListener("webglcontextlost", onContextLost, false);
+canvas.addEventListener("contextlost", onContextLost, false);
+canvas.addEventListener("webglcontextrestored", onContextRestored, false);
+canvas.addEventListener("contextrestored", onContextRestored, false);
+if (!ctx) showCtxError("O navegador não retornou um contexto 2D (getContext retornou null).");
 const WORLD = { w: 2600, h: 1800 };
 const SHIP_R = 62;
 const BEST_KEY = "perdidos-no-jardim-high";
@@ -288,8 +342,8 @@ let nowMs = () => performance.now();
 // Direção do pikmin até o ponto tocado (em coordenadas do canvas)
 function pressVec(e) {
   const r = canvas.getBoundingClientRect();
-  const cx = (e.clientX - r.left) * (canvas.width / r.width);
-  const cy = (e.clientY - r.top) * (canvas.height / r.height);
+  const cx = (e.clientX - r.left) * (VIEW_W / r.width);
+  const cy = (e.clientY - r.top) * (VIEW_H / r.height);
   const wx = cx + cam.x, wy = cy + cam.y;
   const dx = wx - player.x, dy = wy - player.y;
   const m = Math.hypot(dx, dy);
@@ -793,6 +847,7 @@ function burst(x, y, cor, n) {
 
 /* ================= Desenho ================= */
 function draw() {
+  if (!ctx || contextLost) return;
   ctx.save();
   if (shake > 0) ctx.translate(rand(-5, 5) * shake, rand(-5, 5) * shake);
 
@@ -1317,16 +1372,29 @@ function drawPikminOn(c, p, type) {
 
 /* ================= Loop principal ================= */
 let last = performance.now();
+function adaptQuality(frameMs) {
+  if (contextLost || !ctx || dprScale <= 1) return;
+  if (frameMs > 40) slowFrames++;
+  else if (frameMs < 20 && slowFrames > 0) slowFrames--;
+  if (slowFrames >= 60) {
+    slowFrames = 0;
+    dprScale = dprScale > 1.5 ? 1.5 : dprScale > 1.25 ? 1.25 : 1;
+    applyDpr();
+  }
+}
 function loop(now) {
-  const dt = Math.min((now - last) / 1000, 0.05);
+  const frameMs = now - last;
   last = now;
+  if (contextLost) { requestAnimationFrame(loop); return; }
+  adaptQuality(frameMs);
+  const dt = Math.min(frameMs / 1000, 0.05);
   update(dt);
   if (bgCanvas && (state === "playing" || state === "levelup" || state === "gameover")) {
     draw();
   }
   requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
+if (ctx) { applyDpr(); requestAnimationFrame(loop); }
 
 })();
 </script>

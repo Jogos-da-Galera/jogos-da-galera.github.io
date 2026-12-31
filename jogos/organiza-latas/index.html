@@ -144,7 +144,9 @@
   <div id="botoes">
     <button id="btn-undo">↩️ Desfazer</button>
     <button id="btn-reset">🔄 Reiniciar</button>
+    <button id="btn-som" type="button">🔊 Som</button>
   </div>
+  <p id="aviso" class="hidden" style="color:#f87171;font-weight:700;text-align:center"></p>
   <div id="niveis"></div>
   <p id="hint">Setas/WASD movem · empurre as latas até as vagas amarelas · Z desfaz · R reinicia</p>
   <div id="pad">
@@ -200,9 +202,41 @@
       try { store?.setItem(LS_PROG, JSON.stringify(prog)); } catch (e) {}
     }
 
+    // ---------- som (WebAudio) ----------
+    let audioCtx = null;
+    let muted = false;
+    try { muted = store?.getItem("organiza-latas-muted") === "1" || JSON.parse(localStorage.getItem("organiza-latas-muted") || "false") === true; } catch (e) {}
+    // leitura tolerante: aceita "1" ou true
+    try { if (localStorage.getItem("organiza-latas-muted") === "1") muted = true; } catch (e) {}
+    function setMuted(m) {
+      muted = m;
+      try { localStorage.setItem("organiza-latas-muted", m ? "1" : "0"); } catch (e) {}
+      const b = document.getElementById("btn-som");
+      if (b) b.textContent = m ? "🔇 Mudo" : "🔊 Som";
+    }
+    function ensureAudio() {
+      if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+    function tone(freq, dur, type, vol, delay) {
+      if (muted || !audioCtx) return;
+      const t0 = audioCtx.currentTime + (delay || 0);
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || "sine"; o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(vol || 0.15, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    }
+    function pushSound() { ensureAudio(); tone(140, 0.12, "sine", 0.25); tone(90, 0.1, "triangle", 0.15, 0.02); }
+    function undoSound() { ensureAudio(); tone(420, 0.08, "triangle", 0.12); tone(260, 0.1, "triangle", 0.12, 0.07); }
+    function winSound() { ensureAudio(); [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, "triangle", 0.16, i * 0.1)); }
+    function moveSound() { ensureAudio(); tone(240, 0.05, "sine", 0.07); }
+
     let nivel = 0;
     let walls, goals, boxes, player, w, h, cell, ox, oy;
     let moves, pushes, undoStack, won, face;
+    let deadlockedBox = null; // "x,y" de lata encostada num canto (sem saída)
 
     function loadLevel(idx) {
       nivel = idx;
@@ -227,6 +261,9 @@
       pushes = 0;
       undoStack = [];
       won = false;
+      deadlockedBox = null;
+      const av = document.getElementById("aviso");
+      if (av) av.classList.add("hidden");
       face = { x: 0, y: 1 };
       cell = Math.min(Math.floor((canvas.width - 24) / w), Math.floor((canvas.height - 24) / h));
       ox = Math.floor((canvas.width - w * cell) / 2);
@@ -240,6 +277,30 @@
     function snapshot() {
       undoStack.push({ boxes: new Set(boxes), player: { ...player }, moves, pushes });
       if (undoStack.length > 400) undoStack.shift();
+    }
+
+    function isCornerDeadlock(x, y) {
+      const k = x + "," + y;
+      if (goals.has(k)) return false; // na vaga, canto não é problema
+      const wall = (dx, dy) => walls.has((x + dx) + "," + (y + dy));
+      // duas paredes perpendiculares (canto) -> lata presa, sem saída
+      return (wall(0, -1) && wall(-1, 0)) || (wall(0, -1) && wall(1, 0)) ||
+             (wall(0, 1) && wall(-1, 0)) || (wall(0, 1) && wall(1, 0));
+    }
+    function checkDeadlock() {
+      deadlockedBox = null;
+      for (const k of boxes) {
+        const [x, y] = k.split(",").map(Number);
+        if (isCornerDeadlock(x, y)) { deadlockedBox = k; break; }
+      }
+      const av = document.getElementById("aviso");
+      if (deadlockedBox && av) {
+        av.textContent = "⚠️ Lata encostada no canto! Desfaça (Z)";
+        av.classList.remove("hidden");
+      } else if (av) {
+        av.classList.add("hidden");
+      }
+      return !!deadlockedBox;
     }
 
     function tryMove(dx, dy) {
@@ -259,11 +320,14 @@
         player.y = ny;
         moves++;
         pushes++;
+        pushSound();
+        checkDeadlock();
       } else {
         snapshot();
         player.x = nx;
         player.y = ny;
         moves++;
+        moveSound();
       }
       hud();
       if ([...boxes].every((b) => goals.has(b))) vencer();
@@ -277,12 +341,17 @@
       player = s.player;
       moves = s.moves;
       pushes = s.pushes;
+      deadlockedBox = null;
+      const av = document.getElementById("aviso");
+      if (av) av.classList.add("hidden");
+      undoSound();
       hud();
       draw();
     }
 
     function vencer() {
       won = true;
+      winSound();
       const key = String(nivel);
       let recorde = false;
       if (prog.best[key] === undefined || moves < prog.best[key]) {
@@ -416,26 +485,34 @@
       // latas (contêineres de lixo)
       boxes.forEach((k) => {
         const [x, y] = k.split(",").map(Number);
-        drawBin(ox + x * cell, oy + y * cell, goals.has(k));
+        drawBin(ox + x * cell, oy + y * cell, goals.has(k), k === deadlockedBox);
       });
 
       drawPlayer();
     }
 
-    function drawBin(gx, gy, noVaga) {
+    function drawBin(gx, gy, noVaga, preso) {
       const pad = cell * 0.14;
       const bx = gx + pad, by = gy + pad * 1.25;
       const bw = cell - pad * 2, bh = cell - pad * 2.1;
       ctx.save();
-      if (noVaga) {
+      if (preso) {
+        ctx.shadowColor = "rgba(248, 113, 113, 0.95)";
+        ctx.shadowBlur = cell * 0.45;
+      } else if (noVaga) {
         ctx.shadowColor = "rgba(250, 204, 21, 0.9)";
         ctx.shadowBlur = cell * 0.35;
       }
-      // corpo
-      ctx.fillStyle = noVaga ? "#22c55e" : "#3b82f6";
+      // corpo (vermelho quando encostada no canto)
+      ctx.fillStyle = preso ? "#dc2626" : noVaga ? "#22c55e" : "#3b82f6";
       roundRect(bx, by, bw, bh, cell * 0.1);
       ctx.fill();
       ctx.shadowBlur = 0;
+      if (preso) {
+        ctx.strokeStyle = "#f87171"; ctx.lineWidth = Math.max(3, cell * 0.09);
+        roundRect(bx - cell * 0.03, by - cell * 0.03, bw + cell * 0.06, bh + cell * 0.06, cell * 0.12);
+        ctx.stroke();
+      }
       // tampa
       ctx.fillStyle = noVaga ? "#16a34a" : "#2563eb";
       roundRect(bx - cell * 0.04, by - cell * 0.1, bw + cell * 0.08, cell * 0.18, cell * 0.06);
@@ -527,6 +604,8 @@
 
     document.getElementById("btn-undo").addEventListener("click", undo);
     document.getElementById("btn-reset").addEventListener("click", () => loadLevel(nivel));
+    document.getElementById("btn-som").addEventListener("click", () => { ensureAudio(); setMuted(!muted); });
+    setMuted(muted);
 
     document.querySelectorAll("#pad button").forEach((btn) => {
       btn.addEventListener("pointerdown", (e) => {
@@ -541,10 +620,13 @@
     canvas.addEventListener("touchstart", (e) => {
       touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     }, { passive: true });
+    const SWIPE_MIN = 24; // px: ignora deslizes menores que isso
     canvas.addEventListener("touchend", (e) => {
       if (!touchStart) return;
       const dx = e.changedTouches[0].clientX - touchStart.x;
       const dy = e.changedTouches[0].clientY - touchStart.y;
+      touchStart = null;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return;
       if (Math.abs(dx) > Math.abs(dy)) {
         if (dx !== 0) tryMove(dx > 0 ? 1 : -1, 0);
       } else if (dy !== 0) tryMove(0, dy > 0 ? 1 : -1);

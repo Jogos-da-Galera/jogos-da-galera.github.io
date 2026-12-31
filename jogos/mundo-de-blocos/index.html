@@ -102,6 +102,19 @@
     pointer-events: none; display: none;
   }
 
+  /* erro de WebGL (contexto perdido / indisponível) */
+  #gl-error {
+    position: fixed; inset: 0; z-index: 50; display: flex;
+    align-items: center; justify-content: center;
+    background: rgba(5,8,20,.96); color: #fff; text-align: center;
+  }
+  #gl-error.hidden { display: none; }
+  #gl-error .panel { max-width: 520px; }
+  #gl-error button {
+    font-size: 16px; font-weight: 700; padding: 12px 22px; border-radius: 10px;
+    border: none; cursor: pointer; background: linear-gradient(#7bd44a, #4fae2b); color: #083;
+  }
+
   /* controles touch */
   #touch { display: none; }
   #touch.on { display: block; }
@@ -149,6 +162,15 @@
   <div class="tbtn" id="tFly">🕊️</div>
   <div class="tbtn" id="tBreak">⛏️</div>
   <div class="tbtn" id="tPlace">🧱</div>
+</div>
+
+<div id="gl-error" class="hidden" role="alertdialog" aria-labelledby="gl-error-title">
+  <div class="panel">
+    <h1 id="gl-error-title">😢 WebGL indisponível / contexto perdido</h1>
+    <p class="sub">WebGL indisponível / contexto perdido — atualize a página, feche outras abas, ative aceleração de hardware nas configurações do navegador, ou tente outro navegador.</p>
+    <p id="gl-error-detail" style="font-size:12px;opacity:.7"></p>
+    <div class="btns"><button id="gl-reload" type="button">🔄 Recarregar página</button></div>
+  </div>
 </div>
 
 <div id="overlay">
@@ -446,7 +468,39 @@ function uvForTile(t, u, v) {
 
 // ---------- WebGL ----------
 const canvas = document.getElementById("game");
-const gl = canvas.getContext("webgl", { antialias: true });
+let gl = null;
+try {
+  gl = canvas.getContext("webgl", { antialias: true }) ||
+       canvas.getContext("experimental-webgl", { antialias: true });
+} catch (e) { gl = null; }
+let contextLost = false;
+function showGlError(detail) {
+  const el = document.getElementById("gl-error");
+  if (el) el.classList.remove("hidden");
+  const d = document.getElementById("gl-error-detail");
+  if (d) d.textContent = detail ? String(detail) : "";
+}
+function hideGlError() {
+  const el = document.getElementById("gl-error");
+  if (el) el.classList.add("hidden");
+}
+document.getElementById("gl-reload").addEventListener("click", () => location.reload());
+canvas.addEventListener("webglcontextlost", (e) => {
+  e.preventDefault();
+  contextLost = true;
+  showGlError("O contexto WebGL foi perdido durante o jogo.");
+}, false);
+canvas.addEventListener("webglcontextrestored", () => {
+  contextLost = false;
+  try {
+    initGL();
+    if (atlasCanvas) uploadAtlas();
+    if (typeof rebuildAll === "function" && chunkMeshes && chunkMeshes.length) rebuildAll();
+    hideGlError();
+  } catch (err) {
+    showGlError(err && err.message ? err.message : String(err));
+  }
+}, false);
 let prog, loc = {}, mvpBuf;
 let chunkMeshes = [];
 let hlBuf, zeroBuf, hlCount = 0;
@@ -520,7 +574,7 @@ function initGL() {
 }
 
 function uploadAtlas() {
-  if (!gl || !atlasTex) return;
+  if (!gl || !atlasTex || !atlasCanvas) return;
   gl.bindTexture(gl.TEXTURE_2D, atlasTex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasCanvas);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -795,9 +849,9 @@ function doPlace() {
 let mProj = new Float32Array(16), mView = new Float32Array(16), mMVP = new Float32Array(16);
 
 function render() {
+  if (!gl || contextLost || !prog) return;
   gl.viewport(0, 0, canvas.width, canvas.height);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  if (!prog) return;
 
   const aspect = canvas.width / canvas.height;
   perspective(mProj, 70 * Math.PI / 180, aspect, 0.1, 120);
@@ -1163,11 +1217,23 @@ function showTouchControls() {
 }
 if (touchMode) showTouchControls();
 
-// ---------- resize ----------
+// ---------- resize (DPR limitado + redução adaptativa) ----------
+let perfDpr = Math.min(window.devicePixelRatio || 1, 2);
+let slowFrames = 0;
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = innerWidth * dpr;
-  canvas.height = innerHeight * dpr;
+  const dpr = perfDpr;
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+}
+function adaptQuality(frameMs) {
+  if (contextLost || perfDpr <= 1) return;
+  if (frameMs > 40) slowFrames++;
+  else if (frameMs < 20 && slowFrames > 0) slowFrames--;
+  if (slowFrames >= 60) {
+    slowFrames = 0;
+    perfDpr = perfDpr > 1.5 ? 1.5 : perfDpr > 1.25 ? 1.25 : 1;
+    resize();
+  }
 }
 window.addEventListener("resize", resize);
 
@@ -1178,8 +1244,11 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) doSav
 // ---------- loop principal ----------
 let lastT = performance.now();
 function frame(t) {
-  const dt = Math.min(0.05, (t - lastT) / 1000);
+  const frameMs = t - lastT;
   lastT = t;
+  if (contextLost) { requestAnimationFrame(frame); return; }
+  adaptQuality(frameMs);
+  const dt = Math.min(0.05, frameMs / 1000);
   if (playing) {
     update(dt);
     // ações contínuas (segurando botão)
@@ -1195,21 +1264,21 @@ function frame(t) {
 }
 
 // ---------- boot ----------
-try {
-  resize();
-  buildAtlas();
-  initGL();
-  hasSave = loadSave();
-  if (hasSave) rebuildAll(); else genWorld();
-  setCreative(creative);
-  renderHotbar();
-  requestAnimationFrame(frame);
-} catch (err) {
-  document.body.innerHTML =
-    '<div style="color:#fff;font-family:sans-serif;padding:40px;text-align:center">' +
-    '<h1>😢 WebGL indisponível</h1><p>Este jogo precisa de WebGL e de um canvas 2D para gerar as texturas.</p>' +
-    '<p style="font-size:12px;opacity:.7">' + err.message + '</p></div>';
-  throw err;
+if (!gl) {
+  showGlError("O navegador não retornou um contexto WebGL (getContext retornou null).");
+} else {
+  try {
+    resize();
+    buildAtlas();
+    initGL();
+    hasSave = loadSave();
+    if (hasSave) rebuildAll(); else genWorld();
+    setCreative(creative);
+    renderHotbar();
+    requestAnimationFrame(frame);
+  } catch (err) {
+    showGlError(err && err.message ? err.message : String(err));
+  }
 }
 </script>
 </body>

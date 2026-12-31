@@ -75,6 +75,14 @@
     padding: 10px 18px;
   }
   .btn.ghost:active { transform: none; }
+  .opcoes { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .opcoes label { color: #b8a8e8; font-size: 0.95rem; font-weight: 600; }
+  .opcoes select {
+    font: inherit; color: var(--texto); background: rgba(124, 58, 237, 0.15);
+    border: 2px solid var(--roxo); border-radius: 10px; padding: 8px 12px; min-width: 220px; cursor: pointer;
+  }
+  .celula:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+  .celula { font: inherit; }
 
   /* ---- Placar ---- */
   .placar {
@@ -159,6 +167,19 @@
 
   <div class="menu" id="menu">
     <p class="sub">Escolha como quer jogar:</p>
+    <div class="opcoes">
+      <label for="sel-dificuldade">Dificuldade (contra a máquina)</label>
+      <select id="sel-dificuldade">
+        <option value="facil">😊 Fácil (aleatório)</option>
+        <option value="medio" selected>😎 Médio (quase imbatível)</option>
+        <option value="dificil">💀 Difícil / Imbatível</option>
+      </select>
+      <label for="sel-primeiro">Você joga com</label>
+      <select id="sel-primeiro">
+        <option value="X" selected>✖️ X (começa primeiro)</option>
+        <option value="O">⭕ O (máquina começa)</option>
+      </select>
+    </div>
     <button class="btn" onclick="iniciarJogo('cpu')">🤖 Jogar contra a máquina</button>
     <button class="btn" onclick="iniciarJogo('pvp')">👥 Dois jogadores</button>
   </div>
@@ -174,7 +195,7 @@
       <div class="tabuleiro" id="tabuleiro"></div>
     </div>
 
-    <div class="status" id="status"></div>
+    <div class="status" id="status" aria-live="polite" role="status"></div>
 
     <div class="acoes">
       <button class="btn ghost" onclick="novaPartida()">🔄 Nova partida</button>
@@ -197,34 +218,66 @@
   let vez = 'X';
   let fim = false;
   let pontos = { X: 0, O: 0, E: 0 };
+  let dificuldade = 'medio'; // 'facil' | 'medio' | 'dificil'
+  let jogadorHumano = 'X';   // símbolo do humano no modo cpu
+  let geracao = 0;           // invalida timers da CPU de partidas antigas
 
+  const cpuSimbolo = () => jogadorHumano === 'X' ? 'O' : 'X';
   const $ = id => document.getElementById(id);
 
+  function carregaPlacar() {
+    try {
+      const p = JSON.parse(localStorage.getItem('jogo-da-velha-placar') || 'null');
+      if (p && typeof p.X === 'number' && typeof p.O === 'number' && typeof p.E === 'number') return p;
+    } catch (e) {}
+    return { X: 0, O: 0, E: 0 };
+  }
+  function salvaPlacar() {
+    try { localStorage.setItem('jogo-da-velha-placar', JSON.stringify(pontos)); } catch (e) {}
+  }
+
   const tabEl = $('tabuleiro');
-  tabEl.addEventListener('click', e => {
-    const i = e.target.dataset.i;
-    if (i !== undefined) jogar(+i);
+  tabEl.addEventListener('keydown', e => {
+    const btn = e.target.closest('button');
+    if (!btn || !e.key.startsWith('Arrow')) return;
+    e.preventDefault();
+    const i = +btn.dataset.i;
+    let prox = i;
+    if (e.key === 'ArrowRight') prox = i + 1;
+    else if (e.key === 'ArrowLeft') prox = i - 1;
+    else if (e.key === 'ArrowDown') prox = i + 3;
+    else if (e.key === 'ArrowUp') prox = i - 3;
+    if (prox < 0 || prox > 8 || (e.key === 'ArrowRight' && i % 3 === 2) || (e.key === 'ArrowLeft' && i % 3 === 0)) return;
+    const alvo = tabEl.children[prox];
+    if (alvo) alvo.focus();
   });
 
   window.iniciarJogo = function (m) {
+    geracao++;
     modo = m;
+    dificuldade = ($('sel-dificuldade') && $('sel-dificuldade').value) || 'medio';
+    jogadorHumano = ($('sel-primeiro') && $('sel-primeiro').value) || 'X';
     $('menu').classList.add('hidden');
     $('jogo').classList.remove('hidden');
     $('rotulo-o').textContent = m === 'cpu' ? '🤖 Máquina' : 'O';
-    pontos = { X: 0, O: 0, E: 0 };
+    pontos = carregaPlacar();
     atualizaPlacar();
     novaPartida();
   };
 
   window.novaPartida = function () {
+    geracao++;
     tab = Array(9).fill('');
     vez = 'X';
     fim = false;
     desenha();
+    atualizaPlacar();
     status('Vez de X', 'x');
+    if (modo === 'cpu' && vez === cpuSimbolo()) agendarCpu();
   };
 
   window.voltarMenu = function () {
+    geracao++;
     $('jogo').classList.add('hidden');
     $('menu').classList.remove('hidden');
   };
@@ -232,11 +285,14 @@
   function desenha() {
     tabEl.innerHTML = '';
     tab.forEach((v, i) => {
-      const c = document.createElement('div');
+      const c = document.createElement('button');
+      c.type = 'button';
       c.className = 'celula' + (v ? ' ' + v.toLowerCase() : '');
       c.textContent = v;
       c.dataset.i = i;
-      c.disabled = !!v || fim;
+      c.setAttribute('aria-label', 'Célula ' + (i + 1) + ': ' + (v ? v : 'vazia'));
+      c.disabled = !!v || fim || (modo === 'cpu' && vez === cpuSimbolo());
+      c.addEventListener('click', () => jogar(i));
       tabEl.appendChild(c);
     });
   }
@@ -257,28 +313,46 @@
 
   function jogada(i) {
     if (tab[i] || fim) return;
+    if (modo === 'cpu' && vez !== jogadorHumano) return;
     tab[i] = vez;
     const r = checa();
     if (r) { termina(r); return; }
     vez = vez === 'X' ? 'O' : 'X';
     desenha();
     atualizaPlacar();
-    status(modo === 'cpu' && vez === 'O' ? '🤖 Máquina pensando...' : 'Vez de ' + vez, vez.toLowerCase());
-
-    if (modo === 'cpu' && vez === 'O' && !fim) {
-      setTimeout(() => {
-        const m = melhorJogada();
-        tab[m] = 'O';
-        const r2 = checa();
-        if (r2) { termina(r2); return; }
-        vez = 'X';
-        desenha();
-        atualizaPlacar();
-        status('Vez de X', 'x');
-      }, 350);
+    if (modo === 'cpu' && vez === cpuSimbolo()) {
+      status('🤖 Máquina pensando...', vez.toLowerCase());
+      agendarCpu();
+    } else {
+      status('Vez de ' + vez, vez.toLowerCase());
     }
   }
   window.jogar = jogada;
+
+  function agendarCpu() {
+    const gen = geracao;
+    const cpu = cpuSimbolo();
+    setTimeout(() => {
+      if (gen !== geracao || fim || vez !== cpu) return;
+      const vazias = tab.map((v, i) => v ? -1 : i).filter(i => i >= 0);
+      if (!vazias.length) return;
+      let m;
+      if (dificuldade === 'facil' || (dificuldade === 'medio' && Math.random() < 0.3)) {
+        m = vazias[Math.floor(Math.random() * vazias.length)];
+      } else {
+        m = melhorJogada();
+        if (m < 0) m = vazias[0];
+      }
+      if (tab[m]) return;
+      tab[m] = cpu;
+      const r = checa();
+      if (r) { termina(r); return; }
+      vez = vez === 'X' ? 'O' : 'X';
+      desenha();
+      atualizaPlacar();
+      status('Vez de ' + vez, vez.toLowerCase());
+    }, 350);
+  }
 
   function checa() {
     for (const l of LINHAS) {
@@ -297,20 +371,24 @@
       status('🤝 Empate!');
     } else {
       pontos[r.quem]++;
-      const nomes = modo === 'cpu' ? { X: '😎 Você', O: '🤖 Máquina' } : {};
-      const nome = nomes[r.quem] || 'Jogador ' + r.quem;
+      let nome;
+      if (modo === 'cpu') nome = r.quem === jogadorHumano ? '😎 Você' : '🤖 Máquina';
+      else nome = 'Jogador ' + r.quem;
       status('🏆 ' + nome + ' venceu!');
-      r.linha.forEach(i => tabEl.children[i].classList.add('ganha'));
+      if (r.linha) r.linha.forEach(i => tabEl.children[i].classList.add('ganha'));
     }
+    salvaPlacar();
     atualizaPlacar();
   }
 
   /* ---- Minimax (máquina imbatível) ---- */
   function melhorJogada() {
+    const cpu = cpuSimbolo();
+    const humano = jogadorHumano;
     let melhor = -Infinity, escolha = -1;
     for (let i = 0; i < 9; i++) {
       if (!tab[i]) {
-        tab[i] = 'O';
+        tab[i] = cpu;
         const v = minimax(tab, false);
         tab[i] = '';
         if (v > melhor) { melhor = v; escolha = i; }
@@ -319,18 +397,20 @@
     return escolha;
   }
 
-  function minimax(t, turnoO) {
+  function minimax(t, turnoCpu) {
     const r = checaDa(t);
-    if (r) return r.quem === 'O' ? 10 : r.quem === 'X' ? -10 : 0;
-    if (turnoO) {
+    if (r) return r.quem === cpuSimbolo() ? 10 : r.quem === jogadorHumano ? -10 : 0;
+    const cpu = cpuSimbolo();
+    const humano = jogadorHumano;
+    if (turnoCpu) {
       let m = -Infinity;
       for (let i = 0; i < 9; i++)
-        if (!t[i]) { t[i] = 'O'; m = Math.max(m, minimax(t, false)); t[i] = ''; }
+        if (!t[i]) { t[i] = cpu; m = Math.max(m, minimax(t, false)); t[i] = ''; }
       return m;
     } else {
       let m = Infinity;
       for (let i = 0; i < 9; i++)
-        if (!t[i]) { t[i] = 'X'; m = Math.min(m, minimax(t, true)); t[i] = ''; }
+        if (!t[i]) { t[i] = humano; m = Math.min(m, minimax(t, true)); t[i] = ''; }
       return m;
     }
   }

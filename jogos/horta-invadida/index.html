@@ -58,15 +58,28 @@
   }
   .tbtn:active { background: rgba(255,255,255,.3); }
   #tfire { width: 84px; height: 84px; background: rgba(200,60,30,.5); font-size: 32px; }
+  #topBtns { position: absolute; top: 10px; right: 10px; display: flex; gap: 8px; z-index: 10; }
+  #topBtns button {
+    width: 44px; height: 44px; border-radius: 12px; border: none; cursor: pointer;
+    background: rgba(0,0,0,.55); color: #fff; font-size: 20px;
+  }
+  #topBtns button:active { background: rgba(255,255,255,.35); }
 </style>
 </head>
 <body>
 <div id="wrap">
   <canvas id="game" width="960" height="1200"></canvas>
+  <div id="topBtns">
+    <button id="btnPause" title="Pausar (P)">⏸️</button>
+    <button id="btnMute" title="Som ligado/desligado (M)">🔊</button>
+  </div>
   <div id="touch">
+    <button class="tbtn" id="tup">▲</button>
     <button class="tbtn" id="tleft">◀</button>
     <button class="tbtn" id="tfire">🌱</button>
     <button class="tbtn" id="tright">▶</button>
+    <button class="tbtn" id="tdown">▼</button>
+    <button class="tbtn" id="tplant">🥬</button>
   </div>
 </div>
 <script>
@@ -93,6 +106,36 @@
   let state, score, level, lives, player, bullets, enemies, enemyBullets,
       gridDir, gridSpeed, stepTimer, stepInterval, shootTimer,
       particles, levelMsg, shake, lastFrame, pickups, powerups;
+  let couves = [];              // {x, y, w, h, hp}
+  let plantCooldown = 0;        // segundos até poder plantar outra couve
+  let couvesEverPlanted = false;
+  const MAX_COUves = 3;
+  // ---- som (WebAudio) + pausa ----
+  let AC = null;
+  let muted = localStorage.getItem('horta-invadida-muted') === '1';
+  function setMuted(m) { muted = m; localStorage.setItem('horta-invadida-muted', muted ? '1' : '0'); document.getElementById('btnMute').textContent = muted ? '🔇' : '🔊'; }
+  function tone(freq, dur, type, vol, slide) {
+    if (muted) return;
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === 'suspended') AC.resume();
+      const o = AC.createOscillator(), g = AC.createGain(), t0 = AC.currentTime;
+      o.type = type || 'square'; o.frequency.setValueAtTime(freq, t0);
+      if (slide) o.frequency.linearRampToValueAtTime(Math.max(30, freq + slide), t0 + dur);
+      g.gain.setValueAtTime(vol || 0.08, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g).connect(AC.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  const sfxShoot = () => tone(520, 0.07, 'square', 0.05, -120);
+  const sfxHit = () => tone(200, 0.15, 'sawtooth', 0.09, -100);
+  const sfxPowerup = () => { tone(660, 0.09, 'triangle', 0.09); setTimeout(() => tone(880, 0.12, 'triangle', 0.09), 70); };
+  function togglePause() {
+    if (state === 'playing') { state = 'paused'; }
+    else if (state === 'paused') { state = 'playing'; }
+    document.getElementById('btnPause').textContent = state === 'paused' ? '▶️' : '⏸️';
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') togglePause(); });
   const MAX_LIVES = 6;
   const POWERUP_DURATION = 8; // segundos de efeito (⚡ / 🔱 / 🛡️)
   const POWERUP_TYPES = [
@@ -102,6 +145,9 @@
     { kind: 'heart',  emoji: '❤️', label: 'Vida Extra' },
   ];
 
+  // Velocidade da grade: aumenta com o nível. Chamado por reset() E nextLevel().
+  function applyLevelSpeed(lvl) { gridSpeed = 5 + lvl * 1.2; }
+
   function reset(full) {
     if (full !== false) { score = 0; level = 1; lives = 3; }
     player = { x: W/2 - 18, y: H - 70, w: 36, h: 30, cooldown: 0, inv: 0, shield: 0 };
@@ -110,8 +156,11 @@
     pickups = [];
     powerups = { rapid: 0, triple: 0 };
     particles = [];
+    couves = [];
+    plantCooldown = 0;
+    couvesEverPlanted = false;
     gridDir = 1;
-    gridSpeed = 5 + level * 1.2;
+    applyLevelSpeed(level);
     stepTimer = 0;
     shootTimer = 2.5;
     levelMsg = 0;
@@ -137,6 +186,9 @@
   addEventListener('keydown', e => {
     if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)) e.preventDefault();
     keys[e.key.toLowerCase()] = true;
+    if (e.key.toLowerCase() === 'p') { if (!e.repeat) togglePause(); return; }
+    if (e.key.toLowerCase() === 'm') { setMuted(!muted); return; }
+    if (e.key.toLowerCase() === 'c' && !e.repeat) { plantCouve(); return; }
     if (e.key === ' ' || e.key === 'Enter') {
       if (state === 'start') startGame();
       else if (state === 'over') { state = 'start'; reset(true); }
@@ -155,6 +207,11 @@
     el.addEventListener('mouseup', off);
   }
   touch('tleft','arrowleft'); touch('tright','arrowright'); touch('tfire',' ');
+  touch('tup','arrowup'); touch('tdown','arrowdown');
+  document.getElementById('tplant').addEventListener('click', e => { e.preventDefault(); plantCouve(); });
+  document.getElementById('btnPause').addEventListener('click', e => { e.preventDefault(); togglePause(); });
+  document.getElementById('btnMute').addEventListener('click', e => { e.preventDefault(); setMuted(!muted); });
+  document.getElementById('btnMute').textContent = muted ? '🔇' : '🔊';
 
   canvas.addEventListener('click', () => {
     if (state === 'start') startGame();
@@ -189,9 +246,29 @@
     }
   }
 
+  function plantCouve() {
+    if (state !== 'playing' || plantCooldown > 0 || couves.length >= MAX_COUves) return;
+    const x = Math.max(8, Math.min(W - 38, player.x + player.w / 2 - 15));
+    couves.push({ x, y: H - 34, w: 30, h: 24, hp: 3 });
+    plantCooldown = 5; // cooldown de tempo entre plantações
+    couvesEverPlanted = true;
+    tone(300, 0.12, 'triangle', 0.08, 200);
+    boom(x + 15, H - 22, '#7cff5e');
+  }
+  function damageCouve(c) {
+    c.hp--;
+    sfxHit();
+    boom(c.x + c.w / 2, c.y + c.h / 2, '#7cff5e');
+    if (c.hp > 0) return;
+    couves = couves.filter(o => o !== c);
+    // Perdeu a última couve plantada: custa uma vida (mesma regra de derrota).
+    if (couves.length === 0 && couvesEverPlanted && state === 'playing') loseLife(false);
+  }
+
   function nextLevel() {
     level++;
     levelMsg = 2;
+    applyLevelSpeed(level);
     buildGrid();
     gridDir = 1;
   }
@@ -199,6 +276,7 @@
   function loseLife(dropDown) {
     lives--;
     shake = 0.5;
+    sfxHit();
     if (lives <= 0) {
       state = 'over';
       if (score > high) { high = score; localStorage.setItem(HIGH_KEY, high); }
@@ -226,6 +304,7 @@
       bullets.push({ x: cx, y: player.y - 6, vx: 0, vy: -460 });
     }
     player.cooldown = powerups.rapid > 0 ? 0.12 : 0.32;
+    sfxShoot();
   }
 
   // Um bicho derrotado pode soltar um power-up que cai até o fazendeiro.
@@ -241,6 +320,7 @@
     else if (p.type.kind === 'triple') powerups.triple = POWERUP_DURATION;
     else if (p.type.kind === 'shield') player.shield = POWERUP_DURATION;
     else if (p.type.kind === 'heart') lives = Math.min(MAX_LIVES, lives + 1);
+    sfxPowerup();
     boom(p.x, p.y, '#7cff5e');
   }
 
@@ -267,11 +347,15 @@
   function update(dt) {
     if (state !== 'playing') return;
 
-    // fazendeiro
+    // fazendeiro (horizontal E vertical, dentro dos limites)
     const spd = 320;
     if (keys['arrowleft'] || keys['a']) player.x -= spd*dt;
     if (keys['arrowright'] || keys['d']) player.x += spd*dt;
+    if (keys['arrowup'] || keys['w']) player.y -= spd*dt;
+    if (keys['arrowdown'] || keys['s']) player.y += spd*dt;
     player.x = Math.max(8, Math.min(W-8-player.w, player.x));
+    player.y = Math.max(H - 180, Math.min(H - 38, player.y));
+    plantCooldown = Math.max(0, plantCooldown - dt);
     player.cooldown = Math.max(0, player.cooldown - dt);
     player.inv = Math.max(0, player.inv - dt);
     player.shield = Math.max(0, player.shield - dt);
@@ -314,6 +398,22 @@
     for (const b of enemyBullets) { b.y += b.vy*dt; b.x += (b.vx||0)*dt; }
     enemyBullets = enemyBullets.filter(b => b.y < H+20 && b.x > -10 && b.x < W+10);
 
+    // couves: absorvem tiros inimigos (1 de HP por tiro) e são atingidas por
+    // bichos que descem até a fileira delas (o bicho recua 12px ao acertar).
+    for (const c of [...couves]) {
+      for (const b of enemyBullets) {
+        if (b.y > H + 100) continue;
+        if (b.x > c.x - 4 && b.x < c.x + c.w + 4 && b.y > c.y - 4 && b.y < c.y + c.h + 4) {
+          b.y = H + 999; damageCouve(c); break;
+        }
+      }
+      if (!couves.includes(c)) continue;
+      for (const e of enemies) {
+        if (!e.alive || e.y < c.y - 6 || e.x + 20 < c.x || e.x > c.x + c.w) continue;
+        e.y -= 12; damageCouve(c); break;
+      }
+    }
+
     // colisão bala x bicho
     for (const b of bullets) {
       for (const e of enemies) {
@@ -324,6 +424,7 @@
           maybeDropPickup(e.x + 10, e.y + 12);
           score += TYPES[e.r].pontos;
           if (score > high) { high = score; localStorage.setItem(HIGH_KEY, high); }
+          sfxHit();
           boom(b.x, b.y, ['#ffd23f','#ff8c42','#7cff5e'][e.r % 3]);
           break;
         }
@@ -415,6 +516,9 @@
     let s = '';
     for (let i = 0; i < lives; i++) s += '❤️ ';
     ctx.fillText(s, 12, H-14);
+    // couves / plantio
+    ctx.font = 'bold 13px "Segoe UI", sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#fff';
+    ctx.fillText(`🥬 ${couves.length}/${MAX_COUves}${plantCooldown > 0 ? ` (C em ${Math.ceil(plantCooldown)}s)` : ' (C planta)'}`, W - 12, 52);
     // power-ups ativos, com tempo restante
     const active = [
       { emoji: '⚡', secs: powerups.rapid },
@@ -464,6 +568,14 @@
     for (let i = 0; i < 6; i++) ctx.fillText('🥬', 50 + i*80, H-24);
 
     for (const e of enemies) drawEnemy(e, t);
+    // couves plantadas (🥬) com barra de HP
+    for (const c of couves) {
+      ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🥬', c.x + c.w / 2, c.y + c.h / 2);
+      ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(c.x, c.y - 8, c.w, 4);
+      ctx.fillStyle = c.hp === 3 ? '#7cff5e' : c.hp === 2 ? '#ffd54f' : '#ff8a65';
+      ctx.fillRect(c.x, c.y - 8, c.w * c.hp / 3, 4);
+    }
     drawFarmer(player.x, player.y + (player.inv > 0 && Math.floor(t*10)%2 ? -3 : 0));
     if (player.shield > 0) { // 🛡️ escudo de invencibilidade
       ctx.strokeStyle = 'rgba(77,208,225,.85)';
@@ -519,12 +631,16 @@
       drawCenter('HORTA INVADIDA', '🐌🦗🐜 Bichinhos invadiram a horta!');
       ctx.fillStyle = '#ddd';
       ctx.font = '14px "Segoe UI", sans-serif';
-      ctx.fillText('Setas/WASD para mover · Espaço para lançar sementes', W/2, H/2 + 46);
+      ctx.fillText('Setas/WASD para mover (↑↓ também) · Espaço para lançar sementes', W/2, H/2 + 46);
+      ctx.fillText('C planta uma couve 🥬 (3 PV, máx. 3, 5s de espera): ela absorve tiros e', W/2, H/2 + 68);
+      ctx.fillText('golpes de bichos que chegam nela; perder a última custa uma vida.', W/2, H/2 + 88);
       ctx.fillStyle = '#fff';
-      ctx.fillText('⚡ Tiro rápido · 🔱 Tiro triplo · 🛡️ Invencível · ❤️ Vida extra', W/2, H/2 + 68);
+      ctx.fillText('⚡ Tiro rápido · 🔱 Tiro triplo · 🛡️ Invencível · ❤️ Vida extra · P pausa · M som', W/2, H/2 + 110);
       ctx.fillStyle = '#ffeb3b';
       ctx.font = 'bold 16px "Segoe UI", sans-serif';
-      ctx.fillText('Pressione ESPAÇO ou clique para começar', W/2, H/2 + 100);
+      ctx.fillText('Pressione ESPAÇO ou clique para começar', W/2, H/2 + 138);
+    } else if (state === 'paused') {
+      drawCenter('PAUSADO', 'P ou o botão ⏸️ para continuar');
     } else if (state === 'over') {
       drawCenter('A HORTA CAIU...', `Pontuação: ${score} · Recorde: ${high}`);
       ctx.fillStyle = '#ffeb3b';

@@ -18,6 +18,10 @@
 </style>
 </head>
 <body>
+<div id="topBtns" style="position:fixed; top:12px; right:12px; display:flex; gap:8px; z-index:10;">
+  <button id="btnPause" style="padding:8px 12px; border-radius:10px; border:none; background:rgba(0,0,0,.55); color:#fff; cursor:pointer; font-size:18px;">⏸️</button>
+  <button id="btnMute" style="padding:8px 12px; border-radius:10px; border:none; background:rgba(0,0,0,.55); color:#fff; cursor:pointer; font-size:18px;">🔊</button>
+</div>
 <canvas id="c"></canvas>
 <script>
 (() => {
@@ -38,10 +42,20 @@
   let cell = 40, gameW = COLS * 40, groundY = 0, ceilY = 0;
   let rowsPerLevel = 10;        // linhas para a torre chegar ao topo
 
-  let state = "start";          // start | playing | over | win | levelup
+  let state = "start";          // start | playing | over | win | levelup | pause
   let rows = [];                // matriz booleana: rows[0] = base (completa)
   let level = 1, score = 0;
   let high = +localStorage.getItem(HIGH_KEY) || 0;
+  let muted = localStorage.getItem("stacker-muted") === "1";
+  let pauseAt = 0;
+  function setMuted(m) { muted = m; localStorage.setItem("stacker-muted", muted ? "1" : "0"); document.getElementById("btnMute").textContent = muted ? "🔇" : "🔊"; }
+  function togglePause() {
+    if (state === "playing") { state = "pause"; pauseAt = performance.now(); document.getElementById("btnPause").textContent = "▶️"; }
+    else if (state === "pause") {
+      levelStart += performance.now() - pauseAt; // pausa não conta no tempo do nível
+      state = "playing"; document.getElementById("btnPause").textContent = "⏸️";
+    }
+  }
   let records = JSON.parse(localStorage.getItem(RECS_KEY) || "{}");
   let block = null;             // { x (px), dir (+1/-1) }
   let msgs = [];                // textos flutuantes
@@ -59,7 +73,7 @@
     if (ac && ac.state === "suspended") ac.resume();
   }
   function beep(freq, dur = 0.09, type = "square", vol = 0.12, when = 0) {
-    if (!ac) return;
+    if (!ac || muted) return;
     const t = ac.currentTime + when;
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = type; o.frequency.value = freq;
@@ -84,12 +98,13 @@
     ceilY = CEIL_PAD;
     cell = Math.max(22, Math.min(52, Math.floor((groundY - ceilY - 20) / 12)));
     gameW = COLS * cell;
-    rowsPerLevel = Math.max(5, Math.floor((groundY - ceilY) / cell) - 1);
+    // rowsPerLevel NÃO é recalculado aqui: a meta (targetRows) é fixa por
+    // nível, calculada em startLevel(). Resize só reajusta `cell` e o bloco.
     stars = [];
     for (let i = 0; i < 70; i++) {
       stars.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.6 + 0.4, p: Math.random() * Math.PI * 2 });
     }
-    if (block) block.x = Math.max(0, Math.min(block.x, gameW - cell));
+    if (block) block.x = Math.max(0, Math.min(block.x, gameW - block.w * cell));
   }
   window.addEventListener("resize", resize);
   resize();
@@ -124,6 +139,7 @@
 
   function startLevel(lvl) {
     level = lvl;
+    rowsPerLevel = Math.max(5, Math.floor((groundY - ceilY) / cell) - 1); // meta fixa deste nível
     rows = [new Array(COLS).fill(true)]; // base totalmente preenchida
     newBlock();
     stateAt = performance.now();
@@ -170,6 +186,7 @@
     // a torre chegou ao topo?
     if (rows.length > rowsPerLevel) {
       score += 100;
+      if (score > high) { high = score; localStorage.setItem(HIGH_KEY, high); } // recorde global já ao completar o nível
       const t = performance.now() - levelStart;
       lastLevelTime = t;
       const rec = records[level];
@@ -199,6 +216,7 @@
 
   // ---------- Atualização ----------
   function update(dt, now) {
+    if (state === "pause") return;
     if (state === "levelup" && now - stateAt > 1500) {
       startLevel(level + 1);
     }
@@ -374,8 +392,14 @@
     ctx.fillStyle = "#8b5cf6";
     ctx.fillText("recorde: " + (records[level] ? fmtTime(records[level]) : "--"), W / 2, fs * 3.4);
 
-    // ---------- Overlays ----------
-    if (state !== "playing") {
+    if (state === "pause") {
+      ctx.fillStyle = "rgba(10,4,22,.72)"; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = "center"; ctx.fillStyle = "#fff";
+      ctx.font = "900 " + fs * 2.2 + "px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText("PAUSADO", W / 2, H * 0.45);
+      ctx.font = "700 " + fs + "px 'Segoe UI', Arial, sans-serif"; ctx.fillStyle = "#c4b5fd";
+      ctx.fillText("P ou o botão ⏸️ para continuar", W / 2, H * 0.55);
+    } else if (state !== "playing") {
       const overlay = state === "levelup" ? 0.55 : 0.72;
       ctx.fillStyle = `rgba(10, 4, 22, ${overlay})`;
       ctx.fillRect(0, 0, W, H);
@@ -482,6 +506,7 @@
   // ---------- Input ----------
   function act() {
     audio();
+    if (state === "pause") { togglePause(); return; }
     if (state === "start" || (state === "over" && performance.now() - stateAt > 400) || state === "win") {
       score = 0;
       startLevel(1);
@@ -490,12 +515,19 @@
     }
   }
   cv.addEventListener("pointerdown", (e) => { e.preventDefault(); act(); });
+  document.getElementById("btnPause").addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); audio(); togglePause(); });
+  document.getElementById("btnMute").addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); setMuted(!muted); });
+  document.getElementById("btnMute").textContent = muted ? "🔇" : "🔊";
   window.addEventListener("keydown", (e) => {
     if (e.code === "Space" || e.code === "Enter") {
       e.preventDefault();
       act();
+    } else if (e.key && e.key.toLowerCase() === "p") {
+      togglePause();
+    } else if (e.key && e.key.toLowerCase() === "m") {
+      setMuted(!muted);
     } else if (e.key && e.key.toLowerCase() === "r") {
-      if (state !== "start") { score = 0; startLevel(1); }
+      if (state === "playing" || state === "over" || state === "win") { score = 0; startLevel(1); }
     }
   });
 })();

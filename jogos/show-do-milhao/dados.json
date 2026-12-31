@@ -600,6 +600,36 @@
           "Urso"
         ],
         "c": 0
+      },
+      {
+        "q": "Em que ano foi descoberta a América por Cristóvão Colombo?",
+        "a": [
+          "1492",
+          "1500",
+          "1520",
+          "1498"
+        ],
+        "c": 0
+      },
+      {
+        "q": "Quem foi o último imperador do Brasil, deposto em 1889?",
+        "a": [
+          "Dom Pedro I",
+          "Dom Pedro II",
+          "Deodoro da Fonseca",
+          "Getúlio Vargas"
+        ],
+        "c": 1
+      },
+      {
+        "q": "Qual civilização construiu Machu Picchu?",
+        "a": [
+          "Asteca",
+          "Maya",
+          "Inca",
+          "Azteca"
+        ],
+        "c": 2
       }
     ],
     [
@@ -1192,6 +1222,36 @@
           "Gobi"
         ],
         "c": 0
+      },
+      {
+        "q": "Quem pintou a Mona Lisa?",
+        "a": [
+          "Van Gogh",
+          "Picasso",
+          "Leonardo da Vinci",
+          "Rembrandt"
+        ],
+        "c": 2
+      },
+      {
+        "q": "Em que ano caiu o Muro de Berlim?",
+        "a": [
+          "1979",
+          "1989",
+          "1991",
+          "1985"
+        ],
+        "c": 1
+      },
+      {
+        "q": "Qual foi a primeira capital do Brasil?",
+        "a": [
+          "Rio de Janeiro",
+          "Salvador",
+          "São Paulo",
+          "Lisboa"
+        ],
+        "c": 1
       }
     ],
     [
@@ -13888,11 +13948,17 @@
     ],
     "historia": [
       [
-        58
+        58,
+        60,
+        61,
+        62
       ],
       [
         55,
-        57
+        57,
+        59,
+        60,
+        61
       ],
       [
         13,

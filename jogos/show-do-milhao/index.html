@@ -252,6 +252,7 @@
 </head>
 <body>
 <h1>💰 Show do Milhão</h1>
+<div style="margin-bottom:10px"><button id="btn-som" type="button" class="btn ghost" style="padding:8px 16px;font-size:.95rem">🔊 Som: Ligado</button></div>
 <div id="mobileLadder"><span id="mPrize">R$ 0</span><em id="mCount">0/15</em></div>
 <div class="wrap">
   <div id="ladder"></div>
@@ -336,6 +337,47 @@ function themeDone(cat) {
 const fmt = v => "R$ " + v.toLocaleString("pt-BR");
 const $ = s => document.querySelector(s);
 let state;
+
+// ---------- som (WebAudio) ----------
+let audioCtx = null;
+let somMuted = false;
+try { somMuted = localStorage.getItem("show-do-milhao-muted") === "1"; } catch (e) {}
+function setSomMuted(m) {
+  somMuted = m;
+  try { localStorage.setItem("show-do-milhao-muted", m ? "1" : "0"); } catch (e) {}
+  const b = document.getElementById("btn-som");
+  if (b) b.textContent = m ? "🔇 Som: Mudo" : "🔊 Som: Ligado";
+}
+function ensureAudio() {
+  if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+}
+function tone(freq, dur, type, vol, delay) {
+  if (somMuted || !audioCtx) return;
+  const t0 = audioCtx.currentTime + (delay || 0);
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(vol || 0.15, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(t0); o.stop(t0 + dur + 0.02);
+}
+function somCerto() { ensureAudio(); [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, "triangle", 0.16, i * 0.09)); }
+function somErrado() { ensureAudio(); tone(220, 0.25, "sawtooth", 0.18); tone(130, 0.35, "sawtooth", 0.16, 0.12); }
+function somTick() { ensureAudio(); tone(900, 0.05, "square", 0.07); }
+// Avanço adiável com Enter: guarda o próximo passo pendente.
+let pendingNext = null;
+function scheduleNext(fn, ms) {
+  if (pendingNext) clearTimeout(pendingNext.timer);
+  pendingNext = { fn, timer: setTimeout(() => { pendingNext = null; fn(); }, ms) };
+}
+function advancePending() {
+  if (!pendingNext) return;
+  clearTimeout(pendingNext.timer);
+  const fn = pendingNext.fn; pendingNext = null; fn();
+}
+document.addEventListener("DOMContentLoaded", () => setSomMuted(somMuted));
+setSomMuted(somMuted);
 let selCat = "todos"; // tema escolhido na tela inicial
 
 function newState(cat) {
@@ -453,19 +495,21 @@ function answer(i) {
   if (i === Q.c) {
     btns[i].classList.add("correct");
     state.current = PRIZES[n - 1];
+    somCerto();
     fb.textContent = "✅ Resposta certa! Você garantiu " + fmt(state.current) + "!";
     fb.className = "ok";
-    if (n === 15) { setTimeout(() => { state.over = true; state.won = true; render(); }, 1600); return; }
-    setTimeout(() => { state.i++; render(); }, 1700);
+    if (n === 15) { scheduleNext(() => { state.over = true; state.won = true; render(); }, 1600); return; }
+    scheduleNext(() => { state.i++; render(); }, 1700);
   } else {
     btns[i].classList.add("wrong");
     btns[Q.c].classList.add("correct");
+    somErrado();
     const safe = lastSafe(n);
     state.over = true;
     state.lost = fmt(PRIZES[n-1]) === fmt(safe) ? state.current : safe;
     fb.textContent = `❌ Errou! A resposta era "${Q.a[Q.c]}"...`;
     fb.className = "bad";
-    setTimeout(render, 2000);
+    scheduleNext(render, 2000);
   }
 }
 
@@ -478,6 +522,7 @@ function lastSafe(n) {
 
 function skip() {
   if (state.skips <= 0) return;
+  somTick();
   state.skips--;
   lockAnswers();
   // sorteia outra pergunta do mesmo nível (mesmo prêmio) — sem avançar na escada
@@ -489,11 +534,12 @@ function skip() {
   const fb = $("#feedback");
   fb.textContent = "🔄 Outra pergunta pro mesmo prêmio — boa sorte!";
   fb.className = "skip";
-  setTimeout(render, 900);
+  scheduleNext(render, 900);
 }
 
 function fifty() {
   if (state.fifty <= 0) return;
+  somTick();
   state.fifty--;
   const Q = state.questions[state.i - 1];
   const wrongs = [0,1,2,3].filter(i => i !== Q.c);
@@ -505,6 +551,7 @@ function fifty() {
 
 function poll() {
   if (state.audience <= 0) return;
+  somTick();
   state.audience--;
   const Q = state.questions[state.i - 1];
   const box = $("#poll");
@@ -535,7 +582,7 @@ function renderStart(p) {
       <div class="big">💰🎉</div>
       <div class="msg">Bem-vindo ao <b style="color:var(--gold)">Show do Milhão</b>! Escolha um <b style="color:var(--gold)">tema</b>, responda 15 perguntas e ganhe até <b style="color:var(--gold)">R$ 1.000.000</b>!</div>
       <div class="themes" id="themes"></div>
-      <div class="msg" style="font-size:.85rem">Truques: <b>🔄 Trocar pergunta</b> (3x), <b>✂️ 50:50</b> (1x) e <b>👥 Plateia</b> (1x). Errou? Fica com o último valor seguro — ou pare quando quiser!</div>
+      <div class="msg" style="font-size:.85rem">Truques: <b>🔄 Trocar pergunta</b> (3x), <b>✂️ 50:50</b> (1x) e <b>👥 Plateia</b> (1x). Errou? Fica com o último valor seguro — ou pare quando quiser!<br>⌨️ Teclas: <b>1–4</b> ou <b>A–D</b> para responder, <b>Enter</b> para continuar.</div>
       ${best ? `<div class="msg">🏆 Recorde: <b style="color:var(--gold)">${fmt(+best)}</b></div>` : ""}
       <button class="btn" id="btn-start">🎬 COMEÇAR</button>
     </div>`;
@@ -589,6 +636,26 @@ function renderEnd(p) {
 
 // Carrega as perguntas e só então mostra a tela inicial.
 // (Sem o JSON não há o que sortear — por isso o render inicial espera aqui.)
+document.getElementById("btn-som").addEventListener("click", () => { ensureAudio(); setSomMuted(!somMuted); });
+// Teclado: 1-4 / A-D respondem, Enter confirma/avança, Enter no início/fim inicia/novo jogo.
+window.addEventListener("keydown", (e) => {
+  if (e.repeat) return;
+  const k = (e.key || "").toLowerCase();
+  if (k === "enter") {
+    if (pendingNext) { e.preventDefault(); advancePending(); return; }
+    const startBtn = document.getElementById("btn-start");
+    if (startBtn) { e.preventDefault(); startBtn.click(); return; }
+    const againBtn = document.getElementById("btn-again");
+    if (againBtn) { e.preventDefault(); againBtn.click(); return; }
+    return;
+  }
+  const idxMap = { "1": 0, "2": 1, "3": 2, "4": 3, "a": 0, "b": 1, "c": 2, "d": 3 };
+  if (k in idxMap && state && !state.over && state.i > 0) {
+    const btns = document.querySelectorAll(".ans");
+    if (btns.length === 4 && !btns[0].disabled) { ensureAudio(); somTick(); answer(idxMap[k]); }
+  }
+});
+
 async function init() {
   const p = $("#panel");
   p.innerHTML = `<div class="center"><div class="msg">⏳ Carregando perguntas...</div></div>`;

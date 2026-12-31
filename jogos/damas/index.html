@@ -402,6 +402,34 @@
   let animar = true;          // animação das jogadas
   let animando = false;       // true enquanto uma animação está no ar (bloqueia cliques)
   let vitorias = { BR: 0, PR: 0, E: 0 };
+  // ---------- persistência (placar, nível, modo e regras) ----------
+  const LS_KEY = 'damas-save';
+  function saveDamas() {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({
+        vitorias, nivel, forcarCaptura, modo
+      }));
+    } catch (e) {}
+  }
+  function loadDamas() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) return;
+      const s = JSON.parse(raw);
+      if (s && typeof s === 'object') {
+        if (['facil', 'intermediario', 'dificil', 'impossivel'].includes(s.nivel)) nivel = s.nivel;
+        if (typeof s.forcarCaptura === 'boolean') forcarCaptura = s.forcarCaptura;
+        if (s.vitorias && typeof s.vitorias === 'object') {
+          vitorias = {
+            BR: Number(s.vitorias.BR) || 0,
+            PR: Number(s.vitorias.PR) || 0,
+            E: Number(s.vitorias.E) || 0
+          };
+        }
+        if (s.modo === 'cpu' || s.modo === 'pvp') modo = s.modo;
+      }
+    } catch (e) {}
+  }
   let selecao = null;     // {r, c} peça selecionada
   let destinos = new Map(); // "r,c" -> [r,c] (casa de pouso do destino)
   let trajetoSet = new Set(); // "r,c" casas vazias do caminho da captura
@@ -573,6 +601,7 @@
   window.alternarForcar = function () {
     forcarCaptura = !forcarCaptura;
     atualizaForcarUI();
+    saveDamas();
     limpaSelecao();
     if (!fim) desenha();
   };
@@ -816,12 +845,14 @@
     desenha();
     atualizaPlacar();
     atualizaStatus();
+    saveDamas(); // fim de jogo (desistência)
   }
   window.desistir = desistir;
 
   window.escolheNivel = function (n) {
     nivel = n;
     atualizaNivelUI();
+    saveDamas(); // troca de nível/dificuldade
   };
 
   function atualizaNivelUI() {
@@ -835,7 +866,8 @@
     $('jogo').classList.remove('hidden');
     $('rot-br').textContent = '😎 ' + (m === 'cpu' ? 'Você' : 'Branco');
     $('rot-pr').textContent = m === 'cpu' ? '🤖 Máquina' : '⚫ Preto';
-    vitorias = { BR: 0, PR: 0, E: 0 };
+    // placar NÃO é zerado: persiste entre partidas/sessões (restaurado no load)
+    saveDamas(); // salva o modo escolhido
     novaPartida();
   };
 
@@ -893,6 +925,7 @@
   function termina(quem) {
     fim = true;
     vitorias[quem === BR ? 'BR' : 'PR']++;   // quem é a cor (1/2), o placar usa 'BR'/'PR'
+    saveDamas(); // fim de jogo: salva o placar
     desenha();
     atualizaPlacar();
     const s = $('status');
@@ -1076,6 +1109,7 @@
     desenha();
   });
 
+  loadDamas(); // restaura placar, nível, modo e regras salvos
   atualizaForcarUI();
   atualizaNivelUI();
 })();

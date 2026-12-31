@@ -111,6 +111,21 @@
       font-weight: 700;
       color: var(--accent);
     }
+    #top-controls { display: flex; gap: 10px; }
+    #top-controls button {
+      font-size: 1rem; font-weight: 700; padding: 8px 16px;
+      border: 2px solid var(--primary); border-radius: 10px;
+      background: rgba(168, 85, 247, 0.15); color: var(--accent); cursor: pointer;
+    }
+    #top-controls button:active { background: var(--primary); color: #fff; }
+    @keyframes energy-shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    #energywrap.shake { animation: energy-shake 0.35s ease; border-color: #f43f5e; }
   </style>
 </head>
 <body>
@@ -121,6 +136,10 @@
     &nbsp;·&nbsp; Combo: <span id="combo">0</span>
     &nbsp;·&nbsp; Nível: <span id="level">1</span>
     <div id="energywrap" title="Energia"><div id="energy"></div></div>
+  </div>
+  <div id="top-controls">
+    <button id="btn-pause" type="button">⏸ Pausar</button>
+    <button id="btn-mute" type="button">🔊 Som</button>
   </div>
   <div id="wrap">
     <canvas id="game" width="480" height="640"></canvas>
@@ -148,14 +167,33 @@
     const PERFECT = 0.11, GOOD = 0.22, MISS_AFTER = 0.27;
     const WARMUP_BEATS = 4;
 
-    let state = "ready"; // ready | playing | over
+    let state = "ready"; // ready | playing | paused | over
     let score = 0, combo = 0, maxCombo = 0, energy = 60;
     let beats = 0, beatInterval = 1.4, nextBeat = 0;
     let notes = [], popups = [], particles = [];
     let laneFlash = [0, 0, 0, 0];
+    let laneBadFlash = [0, 0, 0, 0];
     let pressed = [false, false, false, false];
     let high = +localStorage.getItem("pensa-rapido-high") || 0;
     highEl.textContent = high;
+    let muted = false;
+    try { muted = localStorage.getItem("pensa-rapido-muted") === "1"; } catch (e) {}
+    const isFever = () => combo >= 12;
+    // MODO FRENTE (combo >= 12): tempo mais rápido, spawn extra e x2 nos pontos.
+    // Termina quando o combo cai abaixo de 12 (erro, toque vazio ou soltar cedo).
+    function feverMult() { return isFever() ? 2 : 1; }
+    function feverEnded(wasFever) {
+      if (wasFever && !isFever()) {
+        popups.push({ x: W / 2, y: 120, text: "MODO FRENTE ACABOU!", color: "#f43f5e", age: 0 });
+      }
+    }
+    function shakeEnergy() {
+      const wrap = document.getElementById("energywrap");
+      if (!wrap) return;
+      wrap.classList.remove("shake");
+      void wrap.offsetWidth; // reinicia a animação
+      wrap.classList.add("shake");
+    }
 
     // ---------- áudio ----------
     let ac = null, master = null;
@@ -164,10 +202,38 @@
       if (!ac) {
         ac = new (window.AudioContext || window.webkitAudioContext)();
         master = ac.createGain();
-        master.gain.value = 0.5;
+        master.gain.value = muted ? 0 : 0.5;
         master.connect(ac.destination);
       }
       if (ac.state === "suspended") ac.resume();
+    }
+    function setMuted(m) {
+      muted = m;
+      try { localStorage.setItem("pensa-rapido-muted", m ? "1" : "0"); } catch (e) {}
+      if (master) master.gain.value = m ? 0 : 0.5;
+      const b = document.getElementById("btn-mute");
+      if (b) b.textContent = m ? "🔇 Mudo" : "🔊 Som";
+    }
+    // Sequenciador: melodia + baixo agendados junto com kick/hat.
+    // 16 passos de melodia (0 = pausa) e 8 de baixo, em dó maior pentatônico.
+    const MELODY = [523.25, 0, 659.25, 783.99, 659.25, 0, 587.33, 523.25, 440, 0, 523.25, 659.25, 783.99, 880, 783.99, 659.25];
+    const BASS = [130.81, 0, 196.0, 0, 164.81, 0, 146.83, 196.0];
+    function toneAt(freq, t, dur, type, vol) {
+      if (!ac || !master || !freq) return;
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t + dur + 0.02);
+    }
+    function melodyNote(step, t, interval) {
+      // No MODO FRENTE a melodia sobe uma quinta (efeito audível do modo).
+      toneAt(MELODY[step % MELODY.length] * (isFever() ? 1.5 : 1), t, Math.min(0.35, interval * 0.9), "triangle", 0.22);
+    }
+    function bassNote(step, t) {
+      toneAt(BASS[step % BASS.length], t, 0.28, "sine", 0.32);
+      toneAt(BASS[step % BASS.length] * 2, t, 0.12, "square", 0.04);
     }
     function kick(t) {
       const o = ac.createOscillator(), g = ac.createGain();
@@ -199,6 +265,7 @@
       o.start(t); o.stop(t + 0.13);
     }
     function missSound() {
+      if (!ac) return;
       const t = ac.currentTime;
       const o = ac.createOscillator(), g = ac.createGain();
       o.type = "sawtooth";
@@ -209,6 +276,18 @@
       o.connect(g); g.connect(master);
       o.start(t); o.stop(t + 0.3);
     }
+    function emptySound() {
+      if (!ac) return;
+      const t = ac.currentTime;
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = "square";
+      o.frequency.setValueAtTime(300, t);
+      o.frequency.exponentialRampToValueAtTime(110, t + 0.12);
+      g.gain.setValueAtTime(0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t + 0.15);
+    }
 
     // ---------- fluxo ----------
     function levelOf(b) { return 1 + Math.floor(b / 12); }
@@ -218,11 +297,29 @@
       beats = 0; beatInterval = 1.4;
       notes = []; popups = []; particles = [];
       laneFlash = [0, 0, 0, 0];
+      laneBadFlash = [0, 0, 0, 0];
       pressed = [false, false, false, false];
       nextBeat = now() + 0.6;
       state = "playing";
       overlay.classList.remove("show");
       updateHud();
+    }
+    function togglePause() {
+      if (state === "playing") {
+        state = "paused";
+        if (ac && ac.state === "running") ac.suspend();
+        overlay.innerHTML = `
+          <h2>⏸ Pausado</h2>
+          <p class="big">Pontos: ${score} · Combo: ${combo}</p>
+          <p>Aperte <kbd>P</kbd> ou <kbd>Esc</kbd> para continuar.</p>
+          <button id="resume">▶ Continuar</button>`;
+        overlay.classList.add("show");
+        document.getElementById("resume").addEventListener("click", togglePause);
+      } else if (state === "paused") {
+        state = "playing";
+        if (ac && ac.state === "suspended") ac.resume();
+        overlay.classList.remove("show");
+      }
     }
     function gameOver() {
       state = "over";
@@ -254,10 +351,13 @@
     function scheduleBeat(t) {
       kick(t);
       hat(t + beatInterval / 2);
+      melodyNote(beats, t, beatInterval);
+      bassNote(beats, t);
       const b = beats;
       beats++;
       // a música acelera devagar: intervalo encurta a cada beat (do 1.4s até 0.75s)
-      beatInterval = Math.max(0.75, 1.4 - b * 0.0025);
+      // MODO FRENTE: acelera ainda mais (até 0.55s) -> notas chegam mais rápido.
+      beatInterval = Math.max(isFever() ? 0.55 : 0.75, 1.4 - b * 0.0025 - (isFever() ? 0.12 : 0));
       levelEl.textContent = levelOf(b);
 
       let lanes = [];
@@ -273,6 +373,11 @@
           lanes = [a, c];
         } else if (r < Math.min(0.95, 0.8 + 0.03 * lvl)) {
           lanes = [Math.floor(Math.random() * LANES)];
+        }
+        // MODO FRENTE: mais notas por beat (segunda faixa extra)
+        if (isFever() && lanes.length === 1 && Math.random() < 0.35) {
+          let extra = Math.floor(Math.random() * LANES);
+          if (extra !== lanes[0]) lanes.push(extra);
         }
       }
       for (const lane of lanes) {
@@ -315,7 +420,9 @@
       });
     }
     function doMiss(n) {
+      const wasFever = isFever();
       combo = 0;
+      feverEnded(wasFever);
       energy = Math.max(0, energy - 12);
       popups.push({ x: n.lane * LANE_W + LANE_W / 2, y: TARGET_Y, text: "ERROU!", color: "#f43f5e", age: 0 });
       missSound();
@@ -332,8 +439,16 @@
         if (dt < bestDt) { bestDt = dt; best = n; }
       }
       if (!best || bestDt > GOOD) {
-        // apertou no vazio: só perde um pouco de energia
-        energy = Math.max(0, energy - 3);
+        // apertou no vazio: perde energia E combo (encerra o MODO FRENTE),
+        // com feedback visível/auditivo — não é mais silencioso.
+        const wasFever = isFever();
+        combo = 0;
+        feverEnded(wasFever);
+        laneBadFlash[lane] = 1;
+        energy = Math.max(0, energy - 4);
+        popups.push({ x: lane * LANE_W + LANE_W / 2, y: TARGET_Y - 40, text: "VAZIO! -4", color: "#f43f5e", age: 0 });
+        emptySound();
+        shakeEnergy();
         updateHud();
         if (energy <= 0) gameOver();
         return;
@@ -344,7 +459,8 @@
       combo++;
       maxCombo = Math.max(maxCombo, combo);
       energy = Math.min(100, energy + (perfect ? 3 : 2));
-      const mult = 1 + Math.min(4, Math.floor(combo / 10));
+      // MODO FRENTE (combo >= 12) dobra os pontos.
+      const mult = (1 + Math.min(4, Math.floor(combo / 10))) * feverMult();
       score += (perfect ? 15 : 10) * mult;
       const x = lane * LANE_W + LANE_W / 2;
       popups.push({ x, y: TARGET_Y - 40, text: perfect ? "PERFEITO!" : "BOA!", color: perfect ? "#facc15" : "#4ade80", age: 0 });
@@ -364,7 +480,10 @@
           n.holding = false;
           if (t < n.tailAt - 0.15) {
             // soltou cedo demais
+            const wasFever = isFever();
             combo = 0;
+            feverEnded(wasFever);
+            laneBadFlash[lane] = 1;
             energy = Math.max(0, energy - 8);
             popups.push({ x: lane * LANE_W + LANE_W / 2, y: TARGET_Y - 60, text: "SOLTOU!", color: "#f43f5e", age: 0 });
             missSound();
@@ -416,6 +535,16 @@
           ctx.fillRect(x, 0, LANE_W, H);
           ctx.globalAlpha = 1;
           laneFlash[i] *= 0.85;
+        }
+        if (laneBadFlash[i] > 0.02) {
+          const g = ctx.createLinearGradient(0, H, 0, H - 320);
+          g.addColorStop(0, "rgba(244,63,94,0.65)");
+          g.addColorStop(1, "rgba(244,63,94,0)");
+          ctx.globalAlpha = laneBadFlash[i];
+          ctx.fillStyle = g;
+          ctx.fillRect(x, 0, LANE_W, H);
+          ctx.globalAlpha = 1;
+          laneBadFlash[i] *= 0.85;
         }
         // receptor: retângulo simples com a tecla
         const rs = 72, rx = x + LANE_W / 2 - rs / 2, ry = TARGET_Y - rs / 2;
@@ -496,7 +625,7 @@
         ctx.fillText("⚡ MODO FRENTE ⚡", W / 2, 60);
         ctx.font = "bold 18px system-ui, sans-serif";
         ctx.fillStyle = "#fff";
-        ctx.fillText(`combo ${combo} · x${1 + Math.min(4, Math.floor(combo / 10))}`, W / 2, 90);
+        ctx.fillText(`combo ${combo} · x${(1 + Math.min(4, Math.floor(combo / 10))) * 2} (FRENTE x2)`, W / 2, 90);
       }
     }
 
@@ -508,9 +637,15 @@
       const dt = Math.min(0.05, (performance.now() - last) / 1000);
       last = performance.now();
 
+      if (state === "paused") {
+        // Congela o relógio de áudio (suspend) e não avança dt ao retomar.
+        last = performance.now();
+        draw(t);
+        return;
+      }
       if (state === "playing") {
         while (nextBeat < t + 0.35) { scheduleBeat(nextBeat); nextBeat += beatInterval; }
-        const mult = 1 + Math.min(4, Math.floor(combo / 10));
+        const mult = (1 + Math.min(4, Math.floor(combo / 10))) * feverMult();
         for (const n of notes) {
           if (!n.hit && !n.held && !n.missed && t > n.landAt + MISS_AFTER) {
             n.missed = true;
@@ -549,6 +684,14 @@
     window.addEventListener("keydown", (e) => {
       if (e.repeat) return;
       const k = e.key.toLowerCase();
+      if (k === "p" || k === "escape") {
+        if (state === "playing" || state === "paused") { e.preventDefault(); togglePause(); }
+        return;
+      }
+      if (state === "paused") {
+        if (k === " " || k === "enter") { e.preventDefault(); togglePause(); }
+        return;
+      }
       if (state === "playing" && k in KEYMAP) {
         e.preventDefault();
         pressed[KEYMAP[k]] = true;
@@ -558,6 +701,14 @@
         startGame();
       }
     });
+    document.getElementById("btn-pause").addEventListener("click", () => {
+      if (state === "playing" || state === "paused") togglePause();
+    });
+    document.getElementById("btn-mute").addEventListener("click", () => {
+      initAudio();
+      setMuted(!muted);
+    });
+    setMuted(muted); // reflete mute persistido no botão (sem tocar som)
     window.addEventListener("keyup", (e) => {
       const k = e.key.toLowerCase();
       if (k in KEYMAP) releaseLane(KEYMAP[k]);

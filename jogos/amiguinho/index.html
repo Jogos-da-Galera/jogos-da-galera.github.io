@@ -47,9 +47,11 @@
   .animais { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
   .animal-card {
     border:2px solid rgba(255,255,255,.25); border-radius:14px; padding:8px 10px; cursor:pointer;
-    display:flex; flex-direction:column; align-items:center; gap:4px; width:86px; background:rgba(0,0,0,.25);
-    transition:transform .1s;
+    display:flex; flex-direction:column; align-items:center; gap:4px; width:110px; background:rgba(0,0,0,.25);
+    transition:transform .1s; font:inherit; color:inherit; text-align:center;
   }
+  .animal-card:focus-visible { outline:3px solid #fde68a; outline-offset:2px; }
+  .animal-card .trait { font-size:10px; color:#fde68a; font-weight:600; line-height:1.2; }
   .animal-card svg { width:56px; height:56px; }
   .animal-card span { font-size:12px; font-weight:700; }
   .animal-card.sel { border-color:#fde68a; background:rgba(253,230,138,.15); transform:scale(1.08); }
@@ -180,6 +182,9 @@
   .obit .tumba { font-size:64px; }
   .obit p { font-size:15px; color:#e9d5ff; line-height:1.5; }
 
+  .trait-line { font-size:12px; color:#fde68a; font-weight:700; text-align:center; }
+  .shop-item { display:flex; flex-direction:column; gap:4px; align-items:center; background:rgba(0,0,0,.25); border-radius:12px; padding:10px 6px; }
+  .shop-item .preco { color:#fde68a; font-weight:700; }
   footer { font-size:11px; color:rgba(255,255,255,.5); padding-bottom:14px; }
 </style>
 </head>
@@ -188,6 +193,9 @@
 <header>
   <h1>🐾 Amiguinho</h1>
   <div class="spacer"></div>
+  <button class="btn ghost" id="btnLoja" style="display:none" title="Comprar com dinheiro ganho">🛒 Loja</button>
+  <button class="btn ghost" id="btnPausar" style="display:none" title="Pausar (P)">⏸️ Pausar</button>
+  <button class="btn ghost" id="btnSom" title="Som ligado/desligado (M)">🔊</button>
   <button class="btn ghost" id="btnReset" style="display:none" title="Começar de novo">↻ Novo</button>
 </header>
 
@@ -211,8 +219,10 @@
       <div class="spacer"></div>
       <span class="clock" id="sRelogio"></span>
       <span class="badge" id="sIdade"></span>
+      <span class="badge" id="sPontos">⭐ 0</span>
       <span class="badge" id="sDinheiro">💰 0</span>
     </div>
+    <div class="trait-line" id="sTrait"></div>
 
     <div class="scene" id="scene">
       <div class="stars">✦ ✧ ✦</div>
@@ -235,6 +245,16 @@
       <button class="btn big" id="btnNovo">🐾 Começar de novo</button>
     </div>
   </section>
+
+  <!-- loja -->
+  <div class="modal" id="modalLoja" style="display:none">
+    <div class="modal-card" style="max-width:360px">
+      <h3>🛒 Loja</h3>
+      <p id="lojaDinheiro">💰 0</p>
+      <div id="lojaItens" style="display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%"></div>
+      <div class="modal-botoes"><button class="btn ghost" id="btnLojaFechar">Fechar</button></div>
+    </div>
+  </div>
 
   <!-- modal de confirmação (confirm() é bloqueado no iframe sandbox) -->
   <div class="modal" id="modalReset" style="display:none">
@@ -269,11 +289,11 @@ const FASES = [
 
 /* ================= ANIMAIS ================= */
 const ANIMALS = {
-  capivara:  { nome:"Capivara",  estrela:"⭐ especial" },
-  hamster:   { nome:"Hamster" },
-  gato:      { nome:"Gatinho" },
-  cachorro:  { nome:"Cachorrinho" },
-  pinguim:   { nome:"Pinguim" },
+  capivara:  { nome:"Capivara",  estrela:"⭐ especial", trait:"Brincar cansa metade e rende +30% de diversão", funBonus:1.3, playCostMult:0.5 },
+  hamster:   { nome:"Hamster", trait:"Fome quase 2× mais rápida", hungerMult:1.8 },
+  gato:      { nome:"Gatinho", trait:"Adora brincar: +50% de diversão", funBonus:1.5 },
+  cachorro:  { nome:"Cachorrinho", trait:"Trabalha muito bem: ganha +50% de salário", workPayMult:1.5 },
+  pinguim:   { nome:"Pinguim", trait:"Dorme como um pinguim: +40% de energia ao dormir", sleepGainMult:1.4 },
 };
 
 /* ---- helpers de rosto (mood: feliz | neutro | triste | doente | dormindo) ---- */
@@ -392,6 +412,33 @@ function idosoPel(idoso, corpo, escuro, barriga) {
 let S = null;            // estado do jogo
 let tickHandle = null;
 let animalSel = "capivara";
+let paused = false;
+let AC = null;
+let muted = false;
+try { muted = localStorage.getItem("amiguinho-muted") === "1"; } catch (e) {}
+function setMuted(m) { muted = m; try { localStorage.setItem("amiguinho-muted", muted ? "1" : "0"); } catch (e) {} $("btnSom").textContent = muted ? "🔇" : "🔊"; }
+function blip(freq, dur, type, vol, slide) {
+  if (muted) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain(), t0 = AC.currentTime;
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq || 600, t0);
+    if (slide) o.frequency.linearRampToValueAtTime(Math.max(40, (freq || 600) + slide), t0 + (dur || 0.12));
+    g.gain.setValueAtTime(vol || 0.08, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + (dur || 0.12));
+    o.connect(g).connect(AC.destination); o.start(t0); o.stop(t0 + (dur || 0.12) + 0.02);
+  } catch (e) {}
+}
+function setPaused(p) {
+  if (!S || S.morto) return;
+  paused = p;
+  $("btnPausar").textContent = paused ? "▶️ Continuar" : "⏸️ Pausar";
+  blip(paused ? 300 : 600, 0.1, "sine", 0.07);
+}
+function traitOf() { return ANIMALS[S ? S.animal : animalSel] || ANIMALS.capivara; }
+function addPontos(n) { if (S) S.pontos = (S.pontos || 0) + n; }
+function nivelDe(pontos) { return Math.floor((pontos || 0) / 200) + 1; }
 
 function novoEstado(nome, animal) {
   return {
@@ -401,7 +448,8 @@ function novoEstado(nome, animal) {
     ovoTicks: 0,
     comida: 80, energia: 90, diversao: 80, limpeza: 100, saude: 100, conhecimento: 0,
     dormindo: false, doente: false,
-    cocos: [], dinheiro: 0,
+    cocos: [], dinheiro: 0, dinheiroTotal: 0,
+    pontos: 0, acoes: 0, sleepTicks: 0, cuidadoTimer: 0,
     morto: false,
     msg: "Um ovo misterioso apareceu... 🥚",
   };
@@ -413,7 +461,10 @@ function save() {
 function load() {
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) { const s = JSON.parse(raw); if (s && s.nome) return s; }
+    if (raw) { const s = JSON.parse(raw); if (s && s.nome) {
+      s.pontos = s.pontos || 0; s.dinheiroTotal = s.dinheiroTotal || 0; s.acoes = s.acoes || 0;
+      s.sleepTicks = s.sleepTicks || 0; s.cuidadoTimer = s.cuidadoTimer || 0;
+      return s; } }
   } catch (e) {}
   return null;
 }
@@ -459,7 +510,9 @@ function fx(emoji, tipo, delay, left, size) {
 function flut(emoji, delay, size) { fx(emoji, "flutuar", delay, 25 + Math.random() * 40, size); }
 
 function tick() {
-  if (!S || S.morto) return;
+  if (!S || S.morto || paused) return;
+  if (S.dormindo) S.sleepTicks = (S.sleepTicks || 0) + 1;
+  if (S.cuidadoTimer > 0) S.cuidadoTimer--;
 
   // ovo
   if (S.fase === "ovo") {
@@ -480,6 +533,7 @@ function tick() {
   const fNov = fasePorIdade(S.min);
   if (fNov.id !== S.fase) {
     S.fase = fNov.id;
+    addPontos(50);
     festa(1500); fx("🎉", "voar");
     mensagem({
       crianca:   `🎉 ${S.nome} cresceu! Agora é criança e vai pra escola! 🎒`,
@@ -490,12 +544,14 @@ function tick() {
   }
   const idoso = S.fase === "idoso";
 
-  // decaimento
-  S.comida = clamp(S.comida - 0.10);
+  // decaimento (espécie importa: hamster passa fome mais rápido, pinguim
+  // recupera mais energia dormindo; 'cuidar' reduz o decaimento do idoso)
+  const tr = traitOf();
+  S.comida = clamp(S.comida - 0.10 * (tr.hungerMult || 1));
   S.diversao = clamp(S.diversao - 0.09);
   S.conhecimento = clamp(S.conhecimento - 0.01);
-  if (S.dormindo) S.energia = clamp(S.energia + 1.20);
-  else S.energia = clamp(S.energia - 0.07);
+  if (S.dormindo) S.energia = clamp(S.energia + 1.20 * (tr.sleepGainMult || 1));
+  else S.energia = clamp(S.energia - 0.07 * (idoso && S.cuidadoTimer > 0 ? 0.4 : 1));
   S.limpeza = clamp(S.limpeza - 0.015 - 0.02 * S.cocos.length);
 
   // saúde
@@ -503,7 +559,7 @@ function tick() {
   if (S.doente) dSaude -= 0.12;
   if (S.comida <= 5) dSaude -= 0.10;
   if (S.limpeza < 25) dSaude -= 0.05;
-  if (idoso) dSaude -= 0.04;
+  if (idoso) dSaude -= S.cuidadoTimer > 0 ? 0.01 : 0.04;
   if (dSaude === 0 && S.comida > 40 && S.limpeza > 60 && S.diversao > 40) dSaude = 0.05;
   S.saude = clamp(S.saude + dSaude);
 
@@ -528,13 +584,19 @@ function tick() {
     }
   }
 
-  // dormir / acordar automático
+  // dormir / acordar automático: acorda com energia cheia OU, de dia
+  // (7h–19h), depois de dormir um tempo e com energia >= 40.
   if (!S.dormindo && S.energia <= 3) {
-    S.dormindo = true;
+    S.dormindo = true; S.sleepTicks = 0;
     mensagem(`😴 ${S.nome} caiu no sono...`);
   }
-  if (S.dormindo && (S.energia >= 100 || horaJogo(S.min).h >= 7 && horaJogo(S.min).h < 19 && S.energia > 80)) {
-    if (S.energia >= 100) { S.dormindo = false; mensagem(`☀️ ${S.nome} acordou disposto!`); }
+  if (S.dormindo) {
+    const hj = horaJogo(S.min);
+    const isDay = hj.h >= 7 && hj.h < 19;
+    if (S.energia >= 100 || (isDay && S.energia >= 40 && (S.sleepTicks || 0) >= 10)) {
+      S.dormindo = false;
+      mensagem(isDay && S.energia < 100 ? `☀️ ${S.nome} acordou de manhã!` : `☀️ ${S.nome} acordou disposto!`);
+    }
   }
 
   // morte
@@ -558,6 +620,7 @@ const ACOES = [
     pode:() => true,
     fn:() => {
       acordarSePrecisa();
+      addPontos(5); S.acoes++;
       S.comida = clamp(S.comida + 32);
       const f = S.fase === "filhote" ? "mamou leite 🍼" :
                 S.fase === "crianca" || S.fase === "adolescente" ? "comeu um lanchinho 🍎" :
@@ -570,8 +633,10 @@ const ACOES = [
     pode:() => !S.morto,
     fn:() => {
       if (acordarSePrecisa()) { mensagem(`...e depois brincou! 🎾`); }
-      S.diversao = clamp(S.diversao + 30);
-      S.energia = clamp(S.energia - 12);
+      const tr = traitOf();
+      addPontos(10); S.acoes++;
+      S.diversao = clamp(S.diversao + 30 * (tr.funBonus || 1));
+      S.energia = clamp(S.energia - 12 * (tr.playCostMult || 1));
       S.comida = clamp(S.comida - 8);
       mensagem(`🎾 ${S.nome} se divertiu muito!`);
       festa(1500);
@@ -582,6 +647,7 @@ const ACOES = [
     pode:() => true,
     fn:() => {
       acordarSePrecisa();
+      addPontos(5); S.acoes++;
       S.limpeza = clamp(S.limpeza + 45);
       S.diversao = clamp(S.diversao + 8);
       S.energia = clamp(S.energia - 4);
@@ -594,12 +660,14 @@ const ACOES = [
     pode:() => true,
     fn:() => {
       S.dormindo = !S.dormindo;
+      if (S.dormindo) S.sleepTicks = 0;
       mensagem(S.dormindo ? `🌙 ${S.nome} foi dormir... zzz` : `⏰ ${S.nome} acordou!`);
       if (!S.dormindo) fx("🌞", "voar");
     }},
   { id:"remedio", ico:"💊", nome:"Remédio", alta:() => S.doente,
     pode:() => S.doente,
     fn:() => {
+      addPontos(10); S.acoes++;
       S.doente = false;
       S.saude = clamp(S.saude + 35);
       S.energia = clamp(S.energia - 5);
@@ -611,6 +679,7 @@ const ACOES = [
   { id:"limpar", ico:"🧹", nome:"Limpar", alta:() => S.cocos.length > 0,
     pode:() => S.cocos.length > 0,
     fn:() => {
+      addPontos(5); S.acoes++;
       S.cocos.pop();
       S.limpeza = clamp(S.limpeza + 12);
       mensagem(`🧹 Coco limpo! Que alívio.`);
@@ -621,6 +690,7 @@ const ACOES = [
     pode:() => S.fase === "crianca" || S.fase === "adolescente",
     fn:() => {
       if (acordarSePrecisa()) { mensagem(`...estudou depois de acordar! 📖`); }
+      addPontos(15); S.acoes++;
       S.conhecimento = clamp(S.conhecimento + 25);
       S.energia = clamp(S.energia - 10);
       S.comida = clamp(S.comida - 5);
@@ -637,15 +707,26 @@ const ACOES = [
     fn:() => {
       if (acordarSePrecisa()) { mensagem(`...trabalhou depois de acordar! 💼`); }
       const bonus = S.conhecimento >= 60 ? 2 : 1;
-      S.dinheiro += 10 * bonus;
+      const ganho = Math.round(10 * bonus * (traitOf().workPayMult || 1));
+      addPontos(20); S.acoes++;
+      S.dinheiro += ganho; S.dinheiroTotal = (S.dinheiroTotal || 0) + ganho;
       S.energia = clamp(S.energia - 18);
       S.comida = clamp(S.comida - 10);
       S.diversao = clamp(S.diversao - 6);
-      mensagem(bonus === 2
-        ? `💼 ${S.nome} teve um dia excelente de trabalho! Ganhou R$20! 🎓`
-        : `💼 ${S.nome} trabalhou duro. Ganhou R$10.`);
+      mensagem(`💼 ${S.nome} trabalhou e ganhou R$${ganho}!`);
       fx("💵", "voar");
       festa(1000);
+    }},
+  { id:"cuidar", ico:"🤲", nome:"Cuidar",
+    pode:() => true,
+    fn:() => {
+      addPontos(15); S.acoes++;
+      S.cuidadoTimer = 30; // 30 ticks: decaimento do idoso bem reduzido
+      S.saude = clamp(S.saude + 20);
+      S.energia = clamp(S.energia + 10);
+      S.diversao = clamp(S.diversao + 10);
+      mensagem(`🤲 Você cuidou de ${S.nome}! Saúde e energia recuperadas por um tempo.`);
+      festa(1000); flut("💗");
     }},
 ];
 
@@ -664,7 +745,9 @@ function render() {
   $("sFase").textContent = f.tag;
   $("sRelogio").textContent = `Dia ${dias + 1} · ${String(hj.h).padStart(2,"0")}:${String(hj.m).padStart(2,"0")}`;
   $("sIdade").textContent = `🎂 ${dias}d`;
+  $("sPontos").textContent = `⭐ ${S.pontos || 0} · Nv ${nivelDe(S.pontos)}`;
   $("sDinheiro").textContent = `💰 ${S.dinheiro}`;
+  $("sTrait").textContent = `${traitOf().nome}: ${traitOf().trait || ""} · ⭐ Nível ${nivelDe(S.pontos)} (${(S.pontos || 0) % 200}/200 para o próximo nível)`;
 
   const scene = $("scene");
   scene.classList.toggle("night", hj.noite);
@@ -742,7 +825,7 @@ function render() {
     const ico = typeof a.ico === "function" ? a.ico() : a.ico;
     const nome = typeof a.nome === "function" ? a.nome() : a.nome;
     boto.innerHTML = `<span class="ico">${ico}</span>${nome}`;
-    boto.onclick = () => { if (!S.morto && pode) { a.fn(); render(); save(); } };
+    boto.onclick = () => { if (!S.morto && pode) { blip(620, 0.1, "sine", 0.08, 180); a.fn(); render(); save(); } };
     grid.appendChild(boto);
   }
 
@@ -750,11 +833,15 @@ function render() {
   const obit = $("obit");
   if (S.morto) {
     obit.style.display = "flex";
-    $("obitTxt").innerHTML = `😢 ${S.nome} partiu no dia <b>${dias + 1}</b>, aos ${f.tag.replace(/^[^ ]+ /, "")} de idade.<br>Todo bichinho virtual um dia se vai... que tal cuidar de outro?`;
+    $("obitTxt").innerHTML = `😢 ${S.nome} partiu no dia <b>${dias + 1}</b>, aos ${f.tag.replace(/^[^ ]+ /, "")} de idade.<br>
+      📋 Resumo da vida: ⭐ <b>${S.pontos || 0} pontos</b> (nível ${nivelDe(S.pontos)}) · 🎬 ${S.acoes || 0} cuidados · 💰 R$${S.dinheiroTotal || 0} ganhos.<br>Todo bichinho virtual um dia se vai... que tal cuidar de outro?`;
   } else {
     obit.style.display = "none";
   }
   $("btnReset").style.display = "inline-block";
+  $("btnLoja").style.display = "inline-block";
+  $("btnPausar").style.display = "inline-block";
+  if ($("btnPausar")) $("btnPausar").textContent = paused ? "▶️ Continuar" : "⏸️ Pausar";
 }
 
 /* filtros de fase por ação */
@@ -766,6 +853,7 @@ ACOES[4].fases = ["filhote","crianca","adolescente","adulto","idoso"];
 ACOES[5].fases = ["filhote","crianca","adolescente","adulto","idoso"];
 ACOES[6].fases = ["crianca","adolescente"];
 ACOES[7].fases = ["adulto"];
+ACOES[8].fases = ["idoso"];
 ACOES.forEach(a => { a.pode = (orig => () => a.fases.includes(S.fase) && (orig ? orig() : true))(a.pode); });
 
 /* ================= FLOW ================= */
@@ -773,8 +861,37 @@ function telaInicio() {
   $("telaInicio").style.display = "flex";
   $("telaJogo").style.display = "none";
   $("btnReset").style.display = "none";
+  $("btnLoja").style.display = "none";
+  $("btnPausar").style.display = "none";
   $("modalReset").style.display = "none";
+  $("modalLoja").style.display = "none";
   renderAnimais();
+}
+
+const SHOP_ITEMS = [
+  { id:"comida", ico:"🍖", nome:"Comida Premium", preco:15, desc:"+40 de comida", fn:() => { S.comida = clamp(S.comida + 40); } },
+  { id:"brinquedo", ico:"🎾", nome:"Brinquedo novo", preco:20, desc:"+40 de diversão", fn:() => { S.diversao = clamp(S.diversao + 40); } },
+  { id:"remedio", ico:"💊", nome:"Remédio", preco:25, desc:"Cura e +30 de saúde", fn:() => { S.doente = false; S.saude = clamp(S.saude + 30); } },
+  { id:"limpeza", ico:"🛁", nome:"Banho especial", preco:10, desc:"+40 de limpeza", fn:() => { S.limpeza = clamp(S.limpeza + 40); } },
+  { id:"vitamina", ico:"⚡", nome:"Vitamina", preco:12, desc:"+30 de energia", fn:() => { S.energia = clamp(S.energia + 30); } },
+  { id:"estudo", ico:"📚", nome:"Livro de estudos", preco:18, desc:"+25 de conhecimento", fn:() => { S.conhecimento = clamp(S.conhecimento + 25); } },
+];
+function renderLoja() {
+  $("lojaDinheiro").textContent = `💰 ${S ? S.dinheiro : 0}`;
+  const box = $("lojaItens"); box.innerHTML = "";
+  for (const it of SHOP_ITEMS) {
+    const d = document.createElement("div"); d.className = "shop-item";
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn";
+    b.disabled = !S || S.morto || S.dinheiro < it.preco;
+    b.innerHTML = `${it.ico} ${it.nome}<br><span class="preco">R$${it.preco}</span><br><span style="font-size:11px;font-weight:400">${it.desc}</span>`;
+    b.onclick = () => {
+      if (!S || S.dinheiro < it.preco) return;
+      S.dinheiro -= it.preco; it.fn(); addPontos(5); S.acoes++;
+      mensagem(`🛒 ${S.nome} ganhou: ${it.nome}!`); blip(880, 0.12, "sine", 0.09);
+      renderLoja(); render(); save();
+    };
+    d.appendChild(b); box.appendChild(d);
+  }
 }
 function telaJogo() {
   $("telaInicio").style.display = "none";
@@ -790,6 +907,7 @@ function pararTick() {
 }
 function resetTudo() {
   pararTick();
+  paused = false;
   localStorage.removeItem(LS_KEY);
   S = null;
   telaInicio();
@@ -802,16 +920,20 @@ function renderAnimais() {
   const box = $("animais");
   box.innerHTML = "";
   for (const [id, a] of Object.entries(ANIMALS)) {
-    const c = document.createElement("div");
+    const c = document.createElement("button");
+    c.type = "button";
     c.className = "animal-card" + (id === animalSel ? " sel" : "");
-    c.innerHTML = `${petSVG(id, "feliz", "adulto")}<span>${a.nome}</span>${a.estrela ? `<span class="estrela">${a.estrela}</span>` : ""}`;
-    c.onclick = () => { animalSel = id; renderAnimais(); };
+    c.setAttribute("aria-pressed", id === animalSel ? "true" : "false");
+    c.setAttribute("aria-label", `${a.nome}${a.trait ? " — " + a.trait : ""}`);
+    c.innerHTML = `${petSVG(id, "feliz", "adulto")}<span>${a.nome}</span>${a.estrela ? `<span class="estrela">${a.estrela}</span>` : ""}${a.trait ? `<span class="trait">${a.trait}</span>` : ""}`;
+    c.onclick = () => { animalSel = id; blip(700, 0.08, "sine", 0.06); renderAnimais(); };
     box.appendChild(c);
   }
 }
 
 $("btnComecar").onclick = () => {
   const nome = $("nomeInput").value.trim() || "Amiguinho";
+  paused = false;
   S = novoEstado(nome, animalSel);
   save();
   iniciarJogo();
@@ -825,8 +947,19 @@ $("btnReset").onclick = () => {
 $("btnModalSim").onclick = () => { $("modalReset").style.display = "none"; resetTudo(); };
 $("btnModalNao").onclick = () => { $("modalReset").style.display = "none"; };
 $("nomeInput").addEventListener("keydown", e => { if (e.key === "Enter") $("btnComecar").click(); });
+$("btnLoja").onclick = () => { if (S && !S.morto) { renderLoja(); $("modalLoja").style.display = "flex"; blip(700, 0.08, "sine", 0.06); } };
+$("btnLojaFechar").onclick = () => { $("modalLoja").style.display = "none"; };
+$("btnPausar").onclick = () => setPaused(!paused);
+$("btnSom").onclick = () => { setMuted(!muted); if (!muted) blip(700, 0.08, "sine", 0.06); };
+window.addEventListener("keydown", e => {
+  if (document.activeElement === $("nomeInput")) return;
+  const k = (e.key || "").toLowerCase();
+  if (k === "p") setPaused(!paused);
+  else if (k === "m") { setMuted(!muted); if (!muted) blip(700, 0.08, "sine", 0.06); }
+});
 
 // iniciar
+$("btnSom").textContent = muted ? "🔇" : "🔊";
 S = load();
 if (S) { iniciarJogo(); render(); }
 else telaInicio();

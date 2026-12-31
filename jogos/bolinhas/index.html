@@ -92,6 +92,8 @@
     <span class="pill">⭐ <b id="score">0</b></span>
     <span class="pill">📈 Nível <b id="level">1</b></span>
     <span class="pill">🏆 <b id="best">0</b></span>
+    <button id="pauseBtn" type="button">⏸ Pausar</button>
+    <button id="soundBtn" type="button">🔊 Som</button>
   </div>
   <div id="stage">
     <canvas id="c"></canvas>
@@ -139,10 +141,41 @@ Reúna <b>3 ou mais</b> bolinhas da mesma cor para explodí-las!</span></p>
   let grid, state, score, level, best, shots, aim, proj, cur, next, palette, particles, popTexts;
   let phase = 0;     // paridade do offset da fileira 0 (alterna a cada nova fileira)
   let dropT = -1;    // animação da nova fileira caindo (0..1)
+  let muted = false;
+  try { muted = localStorage.getItem("bolinhas-mute") === "1"; } catch (e) {}
   const isOffset = r => ((r + phase) & 1) === 1;
   const easeOut = t => 1 - (1 - t) * (1 - t);
   best = +localStorage.getItem("bolinhas-high") || 0;
   elBest.textContent = best;
+
+  let audioCtx = null;
+  function beep(freq, dur, type, delay) {
+    if (muted) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const t0 = audioCtx.currentTime + (delay || 0);
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type || "square";
+      osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(0.08, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(t0); osc.stop(t0 + dur);
+    } catch (e) {}
+  }
+  const somTiro = () => beep(300, 0.08);
+  const somPouso = () => beep(220, 0.06, "sine");
+  const somPop = () => { beep(523, 0.08); beep(784, 0.1, "square", 0.07); };
+  const somFim = () => { beep(200, 0.25, "sawtooth"); beep(120, 0.3, "sawtooth", 0.12); };
+  function saveBest() {
+    if (typeof score === "number" && score > best) {
+      best = score;
+      try { localStorage.setItem("bolinhas-high", String(best)); } catch (e) {}
+    }
+    updateHud();
+  }
 
   const rand = n => Math.floor(Math.random() * n);
   const randColor = () => rand(palette.length); // índice (palette é prefixo de ALL_COLORS)
@@ -172,6 +205,7 @@ Reúna <b>3 ou mais</b> bolinhas da mesma cor para explodí-las!</span></p>
   }
 
   function reset() {
+    saveBest(); // salva o recorde antes de zerar
     palette = ALL_COLORS.slice(0, 4);
     grid = newGrid();
     score = 0; level = 1; shots = 0;
@@ -182,6 +216,8 @@ Reúna <b>3 ou mais</b> bolinhas da mesma cor para explodí-las!</span></p>
     cur = randColor();
     next = randColor();
     state = "playing";
+    const pb = document.getElementById("pauseBtn");
+    if (pb) pb.textContent = "⏸ Pausar";
     updateHud();
     hideOverlay();
   }
@@ -196,9 +232,10 @@ Reúna <b>3 ou mais</b> bolinhas da mesma cor para explodí-las!</span></p>
   function hideOverlay() { overlay.classList.remove("show"); }
 
   function gameOver() {
+    if (state === "over") return;
     state = "over";
-    if (score > best) { best = score; localStorage.setItem("bolinhas-high", best); }
-    updateHud();
+    saveBest();
+    somFim();
     ovTitle.textContent = "Fim de jogo!";
     ovMsg.innerHTML = "As bolinhas passaram da linha perigosa! 💥";
     ovScore.innerHTML = "Pontos: <b>" + score + "</b> · Recorde: <b>" + best + "</b>";
@@ -209,11 +246,10 @@ Reúna <b>3 ou mais</b> bolinhas da mesma cor para explodí-las!</span></p>
   // ---- física da bolinha lançada ----
   function fire() {
     if (state !== "playing" || proj) return;
+    somTiro();
     proj = { x: LAUNCH.x, y: LAUNCH.y, vx: Math.cos(aim) * 13, vy: Math.sin(aim) * 13, color: cur };
     cur = next;
     next = randColor();
-    shots++;
-    if (shots >= shotsForRow(level)) { shots = 0; addTopRow(); }
   }
 
   function addTopRow() {
@@ -240,6 +276,7 @@ Reúna <b>3 ou mais</b> bolinhas da mesma cor para explodí-las!</span></p>
   }
 
   function snapProjectile() {
+    if (state !== "playing") { proj = null; return; }
     // acha a célula vazia mais próxima que esteja "agarrada" ao tabuleiro
     let bestCell = null, bestD = Infinity;
     for (let r = 0; r < grid.length; r++) {
@@ -254,13 +291,23 @@ Reúna <b>3 ou mais</b> bolinhas da mesma cor para explodí-las!</span></p>
     }
     if (bestCell) {
       grid[bestCell[0]][bestCell[1]] = proj.color;
+      somPouso();
       resolve(bestCell[0], bestCell[1]);
     }
     proj = null;
-    if (state === "playing" && checkDanger()) gameOver();
+    if (state !== "playing") return;
+    // Nova fileira só desce quando uma bolinha POUSA (não ao atirar)
+    shots++;
+    if (shots >= shotsForRow(level)) {
+      shots = 0;
+      addTopRow();
+    } else if (checkDanger()) {
+      gameOver();
+    }
   }
 
   function resolve(sr, sc) {
+    if (state !== "playing") return;
     // explode 3+ da mesma cor
     const color = grid[sr][sc];
     const group = [];
@@ -278,6 +325,7 @@ Reúna <b>3 ou mais</b> bolinhas da mesma cor para explodí-las!</span></p>
       }
     }
     if (group.length >= 3) {
+      somPop();
       for (const [r, c] of group) {
         const p = cellPos(r, c);
         spawnParticles(p.x, p.y, ALL_COLORS[color]);
@@ -291,6 +339,7 @@ Reúna <b>3 ou mais</b> bolinhas da mesma cor para explodí-las!</span></p>
   }
 
   function dropFloaters() {
+    if (state !== "playing") return;
     // bolinhas que ficaram soltas do topo caem
     const attached = new Set();
     const stack = [];
@@ -446,10 +495,29 @@ Reúna <b>3 ou mais</b> bolinhas da mesma cor para explodí-las!</span></p>
     ctx.fillText("próxima", W - 34, H - 38);
     ctx.restore();
     drawBubble(W - 34, H - 22, 12, ALL_COLORS[next]);
+    if (state === "paused") {
+      ctx.fillStyle = "rgba(10,4,24,.7)";
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 28px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("⏸ Pausado", W / 2, H / 2);
+    }
+  }
+
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused";
+      document.getElementById("pauseBtn").textContent = "▶ Continuar";
+    } else if (state === "paused") {
+      state = "playing";
+      document.getElementById("pauseBtn").textContent = "⏸ Pausar";
+    }
   }
 
   // ---- loop ----
   function step() {
+    if (state === "paused") { draw(); requestAnimationFrame(step); return; }
     if (proj) {
       proj.x += proj.vx;
       proj.y += proj.vy;
@@ -500,7 +568,20 @@ Reúna <b>3 ou mais</b> bolinhas da mesma cor para explodí-las!</span></p>
     if (e.key === "ArrowLeft") aim = Math.max(-Math.PI / 2 - Math.PI * 80 / 180, aim - 0.05);
     else if (e.key === "ArrowRight") aim = Math.min(-Math.PI / 2 + Math.PI * 80 / 180, aim + 0.05);
     else if (e.key === " " || e.key === "Enter") { e.preventDefault(); fire(); }
+    else if (e.key === "p" || e.key === "P") togglePause();
     else if (e.key === "r" || e.key === "R") reset();
+  });
+
+  document.getElementById("pauseBtn").addEventListener("click", togglePause);
+  const soundBtn = document.getElementById("soundBtn");
+  soundBtn.textContent = muted ? "🔇 Mudo" : "🔊 Som";
+  soundBtn.addEventListener("click", () => {
+    muted = !muted;
+    try { localStorage.setItem("bolinhas-mute", muted ? "1" : "0"); } catch (e) {}
+    soundBtn.textContent = muted ? "🔇 Mudo" : "🔊 Som";
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && state === "playing") togglePause();
   });
 
   ovBtn.addEventListener("click", reset);

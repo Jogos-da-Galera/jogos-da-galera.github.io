@@ -203,6 +203,10 @@ let save=(function(){
   return {lv:0,best};
 })();
 function saveGame(){try{localStorage.setItem("combination-save",JSON.stringify(save));}catch(e){}}
+// Recorde persistido IMEDIATAMENTE quando ultrapassado (não só no fim de jogo).
+function syncBest(){
+  if(G && G.score>save.best){ save.best=G.score; saveGame(); }
+}
 
 /* ---------------- ESTADO ---------------- */
 const G = {
@@ -226,7 +230,10 @@ const stageCfg = () => STAGES[G.stage];
 
 /* ---------------- SOM ---------------- */
 const sfx = {
-  ctx:null, muted:false,
+  ctx:null,
+  muted: (()=>{ try{ return localStorage.getItem("combination-muted")==="1"; }catch(e){ return false; } })(),
+  saveMuted(){ try{ localStorage.setItem("combination-muted", this.muted?"1":"0"); }catch(e){} },
+  syncMuteBtn(){ const b=document.getElementById("mute-btn"); if(b) b.textContent=this.muted?"🔇":"🔊"; },
   ensure(){
     if(!this.ctx){ try{ this.ctx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
     if(this.ctx && this.ctx.state==="suspended") this.ctx.resume();
@@ -1481,6 +1488,14 @@ function drawVictory(){
   if(Math.random()<.3) particles.push({x:Math.random()*W,y:-10,vx:(Math.random()-.5)*60,vy:80+Math.random()*120,life:3,maxLife:3,color:["#ffd54f","#7c4dff","#4fc3f7","#ff7043","#69f0ae"][Math.floor(Math.random()*5)],size:5,grav:30});
 }
 
+/* ---------------- PAUSA (play e intro) ---------------- */
+function togglePause(){
+  if(G.state==="play" || G.state==="intro"){
+    G.prevState=G.state; G.state="pause";
+  } else if(G.state==="pause"){
+    G.state=G.prevState||"play";
+  }
+}
 /* ---------------- INPUT ---------------- */
 const keys={};
 let pointerActive=false, pointerX=0, pointerDownT=0;
@@ -1490,8 +1505,9 @@ window.addEventListener("keydown",e=>{
   sfx.ensure();
   if(G.state==="menu"&&(e.key===" "||e.key==="Enter")) startGame();
   else if((G.state==="gameover"||G.state==="victory")&&(e.key===" "||e.key==="Enter")) startGame();
-  else if(e.key==="Escape"&&G.state==="play"){ G.state="pause"; }
-  else if(e.key==="Escape"&&G.state==="pause"){ G.state="play"; }
+  else if(e.key==="Escape"||e.key==="p"||e.key==="P"){
+    if(G.state==="play"||G.state==="intro"||G.state==="pause") togglePause();
+  }
 });
 window.addEventListener("keyup",e=>{ keys[e.key]=false; });
 
@@ -1502,13 +1518,16 @@ canvas.addEventListener("pointerdown",e=>{
   pointerActive=true; pointerDownT=performance.now();
   if(G.state==="menu") startGame();
   else if(G.state==="gameover"||G.state==="victory") startGame();
-  else if(G.state==="pause") G.state="play";
+  else if(G.state==="pause") togglePause();
   else if(G.state==="play") shoot();
 });
 canvas.addEventListener("pointermove",e=>{
   const r=canvas.getBoundingClientRect();
   pointerX=(e.clientX-r.left)*(W/r.width);
+  // Hover com o mouse move o canhão mesmo sem segurar botão.
+  if(e.pointerType==="mouse") pointerActive=true;
 });
+canvas.addEventListener("pointerleave",()=>{ if(!keys[" "]) pointerActive=false; });
 window.addEventListener("pointerup",()=>{ pointerActive=false; });
 canvas.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
 
@@ -1520,12 +1539,15 @@ window.addEventListener("pointerup",()=>{ G.firing=false; });
 document.getElementById("clear-btn").addEventListener("pointerdown",e=>{ e.preventDefault(); sfx.ensure(); clearMix(); });
 document.getElementById("pause-btn").addEventListener("pointerdown",e=>{
   e.preventDefault();
-  if(G.state==="play") G.state="pause"; else if(G.state==="pause") G.state="play";
+  if(G.state==="play"||G.state==="intro"||G.state==="pause") togglePause();
 });
 document.getElementById("mute-btn").addEventListener("pointerdown",e=>{
-  e.preventDefault(); sfx.muted=!sfx.muted;
-  e.currentTarget.textContent=sfx.muted?"🔇":"🔊";
+  e.preventDefault(); sfx.ensure();
+  sfx.muted=!sfx.muted;
+  sfx.saveMuted(); // persiste na hora
+  sfx.syncMuteBtn();
 });
+sfx.syncMuteBtn(); // reflete mute persistido
 
 /* ---------------- LOOP ---------------- */
 let lastT=0;
@@ -1539,6 +1561,7 @@ function loop(t){
   } else if(G.state!=="pause"){
     update(dt);
   }
+  syncBest(); // salva recorde assim que ultrapassa, sem esperar o fim
   render();
   requestAnimationFrame(loop);
 }
