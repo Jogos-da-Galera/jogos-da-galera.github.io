@@ -65,6 +65,13 @@ main{max-width:1060px;margin:0 auto;padding:8px 14px 30px}
 .animal .jobbar i{display:block;height:100%;width:0%;background:var(--pink)}
 .animal .jobtxt{font-size:clamp(.6rem,1.5vw,.8rem);font-weight:900;color:#8b2e5f;background:#fff;border:2px solid var(--pink);border-radius:10px;padding:2px 7px;box-shadow:0 3px 0 #f8cfe0;white-space:nowrap}
 .zone .work{font-size:clamp(.55rem,1.3vw,.75rem);font-weight:900;color:#b7791f;min-height:1em}
+.zone.need{border-color:var(--red);animation:blinkOut 1s infinite}
+.zone.need .work{color:var(--red)}
+#helpOverlay{position:fixed;inset:0;background:rgba(59,35,68,.55);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
+#helpOverlay .card{background:var(--paper);border:4px solid #fff;border-radius:22px;padding:22px;max-width:460px;width:100%;box-shadow:0 14px 0 rgba(0,0,0,.15)}
+#helpOverlay h2{margin-bottom:8px}#helpOverlay p{font-weight:700;color:#7a4a8a;margin:7px 0}
+.cust.angry .bubble{border-color:var(--red)}
+.cust.tired .bubble{border-color:var(--sun)}
 #pass{position:absolute;left:50%;top:65%;transform:translate(-50%,-50%);z-index:4;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;pointer-events:none}
 .ready-chip{pointer-events:auto;background:#fff;border:3px solid var(--leaf);border-radius:14px;padding:5px 10px;text-align:center;cursor:pointer;box-shadow:0 4px 0 #c9ecd9;animation:pop .25s}
 @keyframes pop{from{transform:scale(.6);opacity:0}}
@@ -107,6 +114,8 @@ footer{text-align:center;color:#6b4a6e;font-size:.85rem;padding:10px}
     <span class="pill shift">⏰ Turno <span id="shiftNum">1</span> • <span id="shiftTime">1:40</span></span>
     <span class="pill combo" id="comboPill">🔥 Combo x1</span>
     <span class="pill event hidden" id="eventPill"></span>
+    <button id="calmBtn" class="btn-leaf" title="Clientes mais pacientes e chegadas mais devagar">🌈 Calmo: OFF</button>
+    <button id="helpBtn" title="Como jogar">❓</button>
     <button id="pauseBtn" class="btn-sun">⏸️ Pausar</button>
     <button id="resetBtn" title="Apagar o progresso salvo">🗑️</button>
   </div>
@@ -143,6 +152,7 @@ footer{text-align:center;color:#6b4a6e;font-size:.85rem;padding:10px}
   <p style="text-align:center;color:#6b4a6e;margin-top:14px;font-weight:600">💡 Dica: quem está no <b>Serviço 🛎️</b> entrega os pratos sozinho. Faltou ingrediente? Compre na feira. O progresso é salvo automaticamente.</p>
 </main>
 <footer>Feito com 💜 pelos bichos do Sabor da Selva — Jogos da Galera</footer>
+<div id="helpOverlay" class="hidden"><div class="card"><h2>🎮 Como jogar</h2><p>👆 <b>1.</b> Toque num bichinho.</p><p>👨‍🍳 <b>2.</b> Toque numa estação da cozinha (o bicho anda até lá).</p><p>🍱 <b>3.</b> Quando o prato ficar pronto, toque nele (ou deixe quem está no Serviço entregar).</p><p>😊→😠 Os clientes mudam de rosto quando ficam bravos — sirva antes do 😤!</p><p>🛒 Compre ingredientes na feira. Sem estoque, o cartão fica vermelho.</p><p>🌈 O <b>Modo Calmo</b> deixa tudo mais devagarinho.</p><p>⚡ Toque no bicho cozinhando para turbinar!</p><button id="helpClose" class="btn-pink">Entendi! 👍</button></div></div>
 <div id="shiftOverlay" class="hidden"><div class="card"><h2>🎉 Fim do turno!</h2><p id="shiftStats"></p><p id="shiftBonus"></p><button id="nextShiftBtn" class="btn-pink">▶️ Próximo turno</button></div></div>
 <div id="toast"></div><div id="confetti"></div>
 
@@ -170,16 +180,16 @@ const DISHES=[
 const ANIMALS=[
  {id:"onca",e:"🐆",n:"Onça-Pintada",speed:1.35,unlock:1,desc:"Chef sortuda! Cozinha rapidinho."},
  {id:"capivara",e:"🦫",n:"Capivara",speed:1.1,unlock:1,desc:"Garota do Serviço. Calma e simpática."},
- {id:"arara",e:"🦜",n:"Arara Azul",speed:1.15,unlock:1,desc:"Balconista animada!"},
- {id:"mico",e:"🦁",n:"Mico-Leão-Dourado",speed:1.25,unlock:2,desc:"Dourado e destemido!"},
- {id:"preguica",e:"🦥",n:"Bicho-Preguiça",speed:0.65,unlock:3,desc:"Lenta, mas dá gorjeta extra!"},
- {id:"boto",e:"🐬",n:"Boto Cor-de-Rosa",speed:1.2,unlock:4,desc:"Bebidas geladíssimas!"},
- {id:"tucano",e:"🦚",n:"Tucano",speed:1.3,unlock:5,desc:"Bico enorme, agilidade maior!"}];
+ {id:"arara",e:"🦜",n:"Arara Azul",speed:1.15,unlock:2,desc:"Balconista animada!"},
+ {id:"mico",e:"🦁",n:"Mico-Leão-Dourado",speed:1.25,unlock:3,desc:"Dourado e destemido!"},
+ {id:"preguica",e:"🦥",n:"Bicho-Preguiça",speed:0.85,unlock:4,desc:"Lenta, mas dá gorjeta extra!"},
+ {id:"boto",e:"🐬",n:"Boto Cor-de-Rosa",speed:1.2,unlock:6,desc:"Bebidas geladíssimas!"},
+ {id:"tucano",e:"🦚",n:"Tucano",speed:1.3,unlock:8,desc:"Bico enorme, agilidade maior!"}];
 const CLIENTS=[["👵","Dona Maria"],["🧑","Zé"],["👩","Clara"],["👴","Seu Jorge"],["🧒","Lia"],["👨","Pedrinho"],["👩‍🦱","Ana"],["🧓","Vó Cida"],["👦","Kaique"],["👩‍🦰","Lú"],["🧑‍🦱","Rafa"],["👵","Tia Nena"]];
 
 /* ================= ESTADO / SAVE ================= */
 const KEY="sabor-da-selva-save";
-function fresh(){return{money:80,level:1,xp:0,rep:100,served:0,tables:3,
+function fresh(){return{money:120,level:1,xp:0,rep:100,served:0,tables:3,calm:false,
  unlockedDishes:["coxinha","tapioca","acai","paoqueijo"],
  stock:Object.fromEntries(Object.keys(ING).map(k=>[k,3])),
  stationLvl:{fogao:1,fritadeira:1,grelha:1,forno:1,bebidas:1},
@@ -188,7 +198,7 @@ let S=fresh(); try{const l=JSON.parse(localStorage.getItem(KEY)); if(l) S={...fr
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
 const $=id=>document.getElementById(id);
 const dishById=id=>DISHES.find(d=>d.id===id), animalById=id=>ANIMALS.find(a=>a.id===id);
-const xpNext=l=>80+(l-1)*70;
+const xpNext=l=>120+(l-1)*110;
 let paused=false,selected=null,uid=1,spawnIn=5,lastHud={};
 let shift=1, shiftLeft=100, shiftServed=0, combo=1, comboLeft=0, event=null, nextEventIn=25;
 const SHIFT_LEN=100;
@@ -201,7 +211,7 @@ const EVENTS=[
 function startEvent(){ const e=EVENTS[Math.floor(Math.random()*EVENTS.length)]; event={...e,until:performance.now()+e.dur*1000}; toast(e.label,3200); const p=$("eventPill"); p.textContent=e.label; p.classList.remove("hidden"); }
 function endShift(){
   paused=true;
-  const goal=6+shift*2, bonus=Math.round(shiftServed*2 + (shiftServed>=goal?30:0));
+  const goal=5+Math.round(shift*1.5), bonus=Math.round(shiftServed*2 + (shiftServed>=goal?30:0));
   S.money+=bonus; save(); updateHUD();
   $("shiftStats").textContent=`🍽️ Servidos neste turno: ${shiftServed} (meta: ${goal})`;
   $("shiftBonus").textContent="💰 Bônus do turno: +R$ "+bonus+(shiftServed>=goal?"  🎯 Meta batida! +R$ 30 extra!":"");
@@ -310,12 +320,12 @@ function spawnCustomer(){
   const doubleChance = type==="vip"?0.5 : event?.id==="fome"?0.45 : 0.18;
   if(Math.random()<doubleChance){ const side=pool.filter(d=>d.id!==dish.id); if(side.length) dishes.push(side[Math.floor(Math.random()*side.length)].id); }
   const tag = type==="faminto"?"😋 Faminto! +tip": type==="vip"?"👑 VIP! Pedido duplo!": type==="crianca"?"🎈 Criança! Devagarinho": "";
-  const c={id:uid++,table:free[0],face,name,dishes,servedCount:0,type,patience:100,drain:100/dish.patience*drainMult,el:null,bar:null,bubbleEl:null,sat:false};
+  const c={id:uid++,table:free[0],face,name,dishes,servedCount:0,type,patience:100,drain:100/(dish.patience*1.3)*drainMult*(S.calm?0.7:1),el:null,bar:null,bubbleEl:null,faceEl:null,mood:"happy",sat:false};
   const el=document.createElement("div"); el.className="cust";
   el.style.left=DOOR.x+"%"; el.style.top=DOOR.y+"%";
   el.innerHTML=`<div class="bubble">${tag?`<div>${tag}</div>`:""}<span class="d">${dish.e}</span> ${dish.n}!${dishes.length>1?` <span style="color:#8b2e5f">+ ${dishById(dishes[1]).e} ${dishById(dishes[1]).n}</span>`:""}<div class="patience"><i style="width:100%"></i></div></div><div class="face">${face}</div>`;
   c.bubbleEl=el.querySelector(".bubble");
-  scene.appendChild(el); c.el=el; c.bar=el.querySelector(".patience i");
+  scene.appendChild(el); c.el=el; c.bar=el.querySelector(".patience i"); c.faceEl=el.querySelector(".face");
   customers.push(c);
   // anda até a mesa (transição CSS suave, sem rebuild)
   requestAnimationFrame(()=>requestAnimationFrame(()=>{ el.style.left=(TABLES[c.table].x+5)+"%"; el.style.top=(TABLES[c.table].y-5)+"%"; }));
@@ -446,6 +456,12 @@ function loop(now){
     for(const c of [...customers]){
       if(c.sat){ c.patience-=c.drain*dt; }
       if(c.bar) c.bar.style.width=Math.max(0,c.patience)+"%";
+      // rosto muda conforme a paciência: 😊 → 😟 cansado → 😠 bravo → 😤 furioso
+      const mood = c.patience>55?"happy": c.patience>35?"tired": c.patience>15?"angry":"furious";
+      if(mood!==c.mood){ c.mood=mood;
+        if(c.faceEl) c.faceEl.textContent = mood==="happy"?c.face : mood==="tired"?"😟" : mood==="angry"?"😠" : "😤";
+        if(c.el){ c.el.classList.toggle("tired",mood==="tired"); c.el.classList.toggle("angry",mood==="angry"||mood==="furious"); }
+      }
       if(c.patience<=0){ S.rep=Math.max(0,S.rep-6); save(); updateHUD(); removeCustomer(c,`😤 ${c.name} saiu insatisfeito… -6 de fama!`); }
     }
     // quem está no Serviço entrega sozinho
@@ -456,7 +472,7 @@ function loop(now){
     }
     // chegadas de clientes
     spawnIn-=dt;
-    if(spawnIn<=0){ spawnCustomer(); spawnIn=Math.max(3, (event?.id==="chuva"?5:8)-S.level*0.5)+Math.random()*3; }
+    if(spawnIn<=0){ spawnCustomer(); spawnIn=Math.max(5, (event?.id==="chuva"?6:9)-S.level*0.25+(S.calm?2:0))+Math.random()*3; }
     // turnos, combo e eventos
     shiftLeft-=dt; comboLeft-=dt;
     if(comboLeft<=0 && combo>1){ combo=1; }
@@ -467,6 +483,16 @@ function loop(now){
     if(lastHud.shift!==shift){ $("shiftNum").textContent=shift; lastHud.shift=shift; }
     if(lastHud.shiftTime!==`${mm}:${ss}`){ $("shiftTime").textContent=`${mm}:${ss}`; lastHud.shiftTime=`${mm}:${ss}`; }
     if(lastHud.combo!==combo){ $("comboPill").textContent=`🔥 Combo x${combo}`; $("comboPill").style.opacity=combo>1?"1":".55"; lastHud.combo=combo; }
+    // estação sem bicho com pedido esperando → pulsa em vermelho
+    for(const [id,el] of Object.entries(zoneEls)){
+      const waiting=customers.filter(c=>c.sat && pendingDish(c)?.station===id).length;
+      const hasWorker=ANIMALS.some(a=>a.unlock<=S.level && runtime[a.id].dest===id);
+      const need=waiting>0 && !hasWorker;
+      el.classList.toggle("need",need);
+      const workEl=el.querySelector("[data-work]");
+      if(need && workEl.textContent!==`⏳ ${waiting} esperando!`) workEl.textContent=`⏳ ${waiting} esperando!`;
+      else if(!need && workEl.textContent.startsWith("⏳")) workEl.textContent="";
+    }
     // barrinhas de progresso das estações (só width, sem rebuild)
     for(const [id,el] of Object.entries(zoneEls)){
       const job=Object.values(runtime).find(r=>r.job && r.job.dish.station===id);
@@ -525,7 +551,10 @@ $("tabShop").onclick=()=>showTab("shopPanel");
 $("tabMenu").onclick=()=>showTab("menuPanel");
 $("tabUp").onclick=()=>showTab("upPanel");
 $("pauseBtn").onclick=()=>{ paused=!paused; $("pauseBtn").textContent=paused?"▶️ Continuar":"⏸️ Pausar"; };
-$("nextShiftBtn").onclick=()=>{ shift++; shiftLeft=SHIFT_LEN; paused=false; $("shiftOverlay").classList.add("hidden"); spawnIn=2; toast(`🌅 Turno ${shift}! Meta: servir ${6+shift*2} pratos. Boa sorte!`); };
+$("calmBtn").onclick=()=>{ S.calm=!S.calm; save(); $("calmBtn").textContent=`🌈 Calmo: ${S.calm?"ON":"OFF"}`; toast(S.calm?"🌈 Modo Calmo ligado! Clientes mais pacientes e chegadas mais devagar.":"⚡ Modo Calmo desligado. Bora!" ); };
+$("helpBtn").onclick=()=>$("helpOverlay").classList.remove("hidden");
+$("helpClose").onclick=()=>$("helpOverlay").classList.add("hidden");
+$("nextShiftBtn").onclick=()=>{ shift++; shiftLeft=SHIFT_LEN; paused=false; $("shiftOverlay").classList.add("hidden"); spawnIn=3; toast(`🌅 Turno ${shift}! Meta: servir ${5+Math.round(shift*1.5)} pratos. Boa sorte!`); };
 // dica de turbo no guia
 setTimeout(()=>guide("👆 Dica: toque no bicho enquanto ele cozinha para TURBINAR ⚡!"),6000);
 $("resetBtn").onclick=()=>{ if(confirm("Apagar todo o progresso do Sabor da Selva?")){ localStorage.removeItem(KEY); location.reload(); } };
@@ -536,6 +565,7 @@ $("autoBtn").onclick=()=>{
 };
 $("scene").addEventListener("click",e=>{ if(e.target===scene) selectAnimal(""); });
 
+$("calmBtn").textContent=`🌈 Calmo: ${S.calm?"ON":"OFF"}`;
 refreshZoneLabels(); updateHUD(); guide("👋 Toque num bichinho para começar!");
 requestAnimationFrame(loop);
 setTimeout(()=>toast("🌈 Bem-vindo! Toque num bichinho e depois numa estação da cozinha. Eles andam até lá sozinhos!"),400);
